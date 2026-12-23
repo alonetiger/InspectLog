@@ -125,12 +125,15 @@ class SystemReader:
                     f"Suspicious / placeholder serial number detected: '{serial_val.value}'. "
                     f"Common on custom builds, refurbished, or modified hardware."
                 )
-                result.deduct_score(15)
+                result.deduct_score(25)
                 # Lower confidence due to invalid serial
                 serial_val.confidence = Confidence.LOW
+            elif serial_val.confidence == Confidence.LOW:
+                result.add_warning("Serial number mismatch between BIOS and system enclosure tables.")
+                result.deduct_score(12)
         else:
             result.add_warning("Serial number could not be determined.")
-            result.deduct_score(10)
+            result.deduct_score(15)
 
         result.add_reading("serial_number", serial_val)
 
@@ -165,7 +168,18 @@ class SystemReader:
                     if age_years > 10.0:
                         result.add_warning(
                             f"BIOS release date ({date_str}) is over {int(age_years)} years old. "
-                            f"Hardware may be very old or BIOS severely outdated."
+                            f"Hardware may be obsolete or BIOS severely outdated."
+                        )
+                        result.deduct_score(15)
+                    elif age_years > 7.0:
+                        result.add_warning(
+                            f"BIOS release date ({date_str}) is {age_years:.1f} years old. "
+                            f"Check vendor firmware updates and verify platform age."
+                        )
+                        result.deduct_score(10)
+                    elif age_years > 4.0:
+                        result.add_warning(
+                            f"BIOS release date ({date_str}) is {age_years:.1f} years old (security firmware may be outdated)."
                         )
                         result.deduct_score(5)
             else:
@@ -264,7 +278,7 @@ class SystemReader:
 
             if not is_licensed:
                 result.add_warning("Windows is not genuinely activated on this machine.")
-                result.deduct_score(10)
+                result.deduct_score(20)
         except Exception as e:
             logger.warning("Failed to check Windows activation: %s", e)
             result.add_reading(

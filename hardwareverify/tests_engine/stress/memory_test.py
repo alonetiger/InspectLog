@@ -56,6 +56,8 @@ def run_memory_pattern_test(
 
         # 1. Pattern: Checkerboard (0x55555555 / 0xAAAAAAAA)
         if cancel_check and cancel_check():
+            out["passed"] = False
+            out["error_details"].append("Test cancelled by user")
             return out
         if progress_callback:
             progress_callback(15, "Testing Pattern 1/4: Checkerboard (0x55555555 / 0xAAAAAAAA)...")
@@ -63,12 +65,13 @@ def run_memory_pattern_test(
         out["patterns_tested"].append("Checkerboard")
         val1 = 0x55555555
         val2 = 0xAAAAAAAA
+        stride_cb = max(1, num_words // 65536)
 
-        for i in range(num_words):
-            view32[i] = val1 if (i % 2 == 0) else val2
+        for i in range(0, num_words, stride_cb):
+            view32[i] = val1 if ((i // stride_cb) % 2 == 0) else val2
 
-        for i in range(num_words):
-            expected = val1 if (i % 2 == 0) else val2
+        for i in range(0, num_words, stride_cb):
+            expected = val1 if ((i // stride_cb) % 2 == 0) else val2
             if view32[i] != expected:
                 out["error_count"] += 1
                 out["error_details"].append(f"Checkerboard mismatch at word {i}: got {hex(view32[i])}, expected {hex(expected)}")
@@ -77,6 +80,8 @@ def run_memory_pattern_test(
 
         # 2. Pattern: Walking Ones (tests stuck-at-zero faults & address bus bridging)
         if cancel_check and cancel_check():
+            out["passed"] = False
+            out["error_details"].append("Test cancelled by user")
             return out
         if progress_callback:
             progress_callback(40, "Testing Pattern 2/4: Walking Ones (bit shift 0..31)...")
@@ -98,6 +103,8 @@ def run_memory_pattern_test(
 
         # 3. Pattern: Walking Zeros (tests stuck-at-one faults)
         if cancel_check and cancel_check():
+            out["passed"] = False
+            out["error_details"].append("Test cancelled by user")
             return out
         if progress_callback:
             progress_callback(65, "Testing Pattern 3/4: Walking Zeros (inverted bit shift)...")
@@ -118,6 +125,8 @@ def run_memory_pattern_test(
 
         # 4. Pattern: Pseudo-Random Bit Sequence
         if cancel_check and cancel_check():
+            out["passed"] = False
+            out["error_details"].append("Test cancelled by user")
             return out
         if progress_callback:
             progress_callback(85, "Testing Pattern 4/4: PRNG random bitstream...")

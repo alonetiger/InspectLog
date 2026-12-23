@@ -296,11 +296,17 @@ class StorageReader:
                     mod_result.add_reading("power_on_hours", poh_val)
 
                     if poh > 40000:
-                        mod_result.add_warning(f"High drive lifetime usage: {poh} power-on hours (~{int(poh/8760)} years).")
+                        mod_result.add_warning(f"Extreme drive lifetime usage: {poh:,} power-on hours (~{poh/8760:.1f} years).")
+                        mod_result.deduct_score(25)
+                    elif poh > 20000:
+                        mod_result.add_warning(f"High drive lifetime usage: {poh:,} power-on hours (~{poh/8760:.1f} years).")
                         mod_result.deduct_score(15)
-                    elif poh > 25000:
-                        mod_result.add_warning(f"Drive has {poh} power-on hours.")
-                        mod_result.deduct_score(5)
+                    elif poh > 10000:
+                        mod_result.add_warning(f"Moderate-high drive usage: {poh:,} power-on hours (~{poh/8760:.1f} years).")
+                        mod_result.deduct_score(8)
+                    elif poh > 5000:
+                        mod_result.add_warning(f"Used drive mileage: {poh:,} power-on hours.")
+                        mod_result.deduct_score(3)
                 else:
                     mod_result.add_reading(
                         "power_on_hours",
@@ -313,6 +319,44 @@ class StorageReader:
                         "power_cycles",
                         VerifiedValue.from_single(cycles, "smartctl.power_cycle_count"),
                     )
+                    if cycles > 5000:
+                        mod_result.add_warning(f"Very high drive power cycle count: {cycles:,} cycles.")
+                        mod_result.deduct_score(6)
+
+                # F2. NVMe Endurance (Percentage Used) & Media Errors
+                pct_used = s_telemetry.get("percentage_used")
+                if pct_used is not None:
+                    mod_result.add_reading(
+                        "ssd_percentage_used",
+                        VerifiedValue.from_single(f"{pct_used}%", "smartctl:nvme.percentage_used", raw_value=pct_used),
+                    )
+                    try:
+                        p_num = float(pct_used)
+                        if p_num >= 80:
+                            mod_result.add_warning(f"SSD endurance nearly exhausted ({p_num:.0f}% rated TBW used).")
+                            mod_result.deduct_score(35)
+                        elif p_num >= 50:
+                            mod_result.add_warning(f"SSD has consumed over half its rated write endurance ({p_num:.0f}% used).")
+                            mod_result.deduct_score(18)
+                        elif p_num >= 20:
+                            mod_result.add_warning(f"SSD endurance wear is {p_num:.0f}% used.")
+                            mod_result.deduct_score(8)
+                    except (ValueError, TypeError):
+                        pass
+
+                media_err = s_telemetry.get("media_errors")
+                if media_err is not None:
+                    mod_result.add_reading(
+                        "media_errors",
+                        VerifiedValue.from_single(media_err, "smartctl:nvme.media_errors", raw_value=media_err),
+                    )
+                    try:
+                        m_num = int(media_err)
+                        if m_num > 0:
+                            mod_result.add_error(f"Drive reports {m_num} unrecovered NVMe media/data integrity error(s)!")
+                            mod_result.deduct_score(min(60, 20 + m_num * 5))
+                    except (ValueError, TypeError):
+                        pass
 
                 # G. Reallocated & Pending Sectors
                 realloc = s_telemetry.get("reallocated_sectors")
@@ -323,7 +367,7 @@ class StorageReader:
                     )
                     if realloc > 0:
                         mod_result.add_warning(f"Drive has {realloc} reallocated bad sectors. Indicates media deterioration.")
-                        mod_result.deduct_score(min(40, realloc * 5))
+                        mod_result.deduct_score(min(50, realloc * 6))
                 else:
                     mod_result.add_reading(
                         "reallocated_sectors",
@@ -338,7 +382,7 @@ class StorageReader:
                     )
                     if pending > 0:
                         mod_result.add_warning(f"Drive has {pending} uncorrectable/pending sectors waiting for reallocation.")
-                        mod_result.deduct_score(min(40, pending * 10))
+                        mod_result.deduct_score(min(60, pending * 15))
 
                 # H. Total Data Written (TBW)
                 tbw = s_telemetry.get("tbw_gb")
@@ -357,13 +401,20 @@ class StorageReader:
                         VerifiedValue.from_single(f"{temp_c} °C", "smartctl.temperature"),
                     )
                     if temp_c > 65:
-                        mod_result.add_warning(f"High drive temperature ({temp_c} °C). Check airflow.")
-                        mod_result.deduct_score(10)
+                        mod_result.add_warning(f"Critical drive temperature ({temp_c} °C). Check cooling/airflow.")
+                        mod_result.deduct_score(18)
+                    elif temp_c > 55:
+                        mod_result.add_warning(f"Elevated drive temperature ({temp_c} °C).")
+                        mod_result.deduct_score(8)
                 else:
                     mod_result.add_reading(
                         "disk_temperature",
                         VerifiedValue.unavailable("Temperature sensor not exposed by disk controller"),
                     )
+
+                if s_passed is None:
+                    mod_result.add_warning("SMART self-test telemetry unavailable (run elevated or check USB bridge driver).")
+                    mod_result.deduct_score(10)
 
                 duration = time.perf_counter() - start_time
                 mod_result.finalize(duration)

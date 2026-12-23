@@ -1,8 +1,8 @@
-"""Circular health score gauge widget."""
+"""Circular health score gauge widget (theme-aware, zero blue)."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
@@ -21,7 +21,7 @@ class HealthGauge(QWidget):
         parent=None,
     ) -> None:
         super().__init__(parent)
-        self._score = score
+        self._score = max(0, min(100, score))
         self._status = status
         self._size = size
         self.setFixedSize(size, size)
@@ -32,13 +32,14 @@ class HealthGauge(QWidget):
         self.update()
 
     def paintEvent(self, event) -> None:
+        colors = ThemeManager.get_colors()
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
         w = self.width()
         h = self.height()
         side = min(w, h)
-        stroke_width = 8
+        stroke_width = 8 if side >= 100 else 6
 
         rect = QRectF(
             (w - side) / 2 + stroke_width / 2 + 4,
@@ -47,67 +48,49 @@ class HealthGauge(QWidget):
             side - stroke_width - 8,
         )
 
-        # Background track arc (270 degrees)
         start_angle = 225 * 16
         span_angle = -270 * 16
 
-        colors = ThemeManager.get_colors()
+        # Background track arc
         bg_pen = QPen(QColor(colors["gauge_bg"]), stroke_width)
         bg_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         painter.setPen(bg_pen)
         painter.drawArc(rect, start_angle, span_angle)
 
-        # Determine accent color based on score
-        if self._score >= 80:
+        # Score accent color
+        if self._status == Status.NOT_TESTED:
+            color = QColor(colors["text_muted"])
+        elif self._score >= 80:
             color = QColor(colors["accent_success"])
         elif self._score >= 50:
             color = QColor(colors["accent_warning"])
         else:
             color = QColor(colors["accent_danger"])
 
-        if self._status == Status.NOT_TESTED:
-            color = QColor(colors["text_muted"])
-
-        # Soft halo under the score arc
-        val_span = int((-270 * 16) * (self._score / 100.0))
-        halo = QColor(color)
-        halo.setAlphaF(0.22)
-        halo_pen = QPen(halo, stroke_width + 6)
-        halo_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        painter.setPen(halo_pen)
-        painter.drawArc(rect, start_angle, val_span)
-
         # Foreground score arc
-        fg_pen = QPen(color, stroke_width)
-        fg_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        painter.setPen(fg_pen)
-        painter.drawArc(rect, start_angle, val_span)
+        if self._status != Status.NOT_TESTED:
+            val_span = int((-270 * 16) * (self._score / 100.0))
+            fg_pen = QPen(color, stroke_width)
+            fg_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            painter.setPen(fg_pen)
+            painter.drawArc(rect, start_angle, val_span)
 
-        # Draw Center Score text
+        # Center score number
         painter.setPen(QColor(colors["text_primary"]))
-        font = QFont("Segoe UI", 16, QFont.Weight.Bold)
-        painter.setFont(font)
+        score_font_pt = 19 if side >= 100 else 14
+        painter.setFont(QFont("Segoe UI", score_font_pt, QFont.Weight.Bold))
 
-        if self._status == Status.NOT_TESTED:
-            painter.drawText(
-                QRectF(0, h * 0.28, w, 28),
-                Qt.AlignmentFlag.AlignCenter,
-                "—",
-            )
-        else:
-            painter.drawText(
-                QRectF(0, h * 0.28, w, 28),
-                Qt.AlignmentFlag.AlignCenter,
-                str(self._score),
-            )
+        score_rect = QRectF(0, h * 0.25, w, h * 0.34)
+        score_text = "—" if self._status == Status.NOT_TESTED else str(self._score)
+        painter.drawText(score_rect, Qt.AlignmentFlag.AlignCenter, score_text)
 
-        # Draw Status Subtitle text
-        sub_font = QFont("Segoe UI", 8, QFont.Weight.DemiBold)
-        painter.setFont(sub_font)
+        # Status subtitle
+        sub_pt = 8 if side >= 100 else 7
+        painter.setFont(QFont("Segoe UI", sub_pt, QFont.Weight.DemiBold))
         painter.setPen(color)
-        status_text = self._status.value.upper()
         painter.drawText(
-            QRectF(0, h * 0.58, w, 20),
+            QRectF(0, h * 0.59, w, h * 0.22),
             Qt.AlignmentFlag.AlignCenter,
-            status_text,
+            self._status.value.upper(),
         )
+        painter.end()

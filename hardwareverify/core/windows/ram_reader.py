@@ -158,10 +158,34 @@ class RAMReader:
                     "System is operating in Single-Channel mode. "
                     "Installing a second matching RAM stick will enable Dual-Channel and improve memory bandwidth."
                 )
+                result.deduct_score(8)
         else:
             dual_channel = False
             dc_desc = "Unknown channel mode"
             dc_conf = Confidence.LOW
+
+        # C2. Low total RAM check
+        if total_gb < 4.0:
+            result.add_warning(f"Critically low system RAM ({total_gb:.1f} GB). Severe bottleneck on modern OS.")
+            result.deduct_score(25)
+        elif total_gb < 8.0:
+            result.add_warning(f"Low system RAM ({total_gb:.1f} GB). 8–16 GB+ recommended for smooth multitasking.")
+            result.deduct_score(10)
+
+        # C3. Mixed DIMM topology check (capacity / manufacturer / speed mismatch)
+        if len(dimm_details) >= 2:
+            caps = {d["capacity_bytes"] for d in dimm_details if d.get("capacity_bytes")}
+            mfgs = {d["manufacturer"].lower() for d in dimm_details if d.get("manufacturer") and d["manufacturer"].lower() != "unknown"}
+            spd_set = {d["speed"] for d in dimm_details if d.get("speed")}
+            if len(caps) > 1:
+                result.add_warning("Asymmetric RAM capacities detected across DIMM slots (Flex Mode — reduced dual-channel bandwidth).")
+                result.deduct_score(6)
+            if len(mfgs) > 1:
+                result.add_warning("Mixed RAM manufacturers detected across slots (may reduce stability or timing compatibility).")
+                result.deduct_score(5)
+            if len(spd_set) > 1:
+                result.add_warning("Mixed RAM rated speeds detected — all sticks downclock to the slowest DIMM.")
+                result.deduct_score(6)
 
         result.add_reading(
             "dual_channel",
@@ -184,11 +208,12 @@ class RAMReader:
             if running_mhz:
                 if rated_mhz and running_mhz < rated_mhz:
                     speed_summary = f"{running_mhz} MHz ({primary_type}) — Underclocked (Rated: {rated_mhz} MHz)"
+                    drop_pct = ((rated_mhz - running_mhz) / rated_mhz) * 100.0
                     result.add_warning(
-                        f"RAM is running at {running_mhz} MHz, below its rated {rated_mhz} MHz. "
+                        f"RAM is running at {running_mhz} MHz, {drop_pct:.0f}% below its rated {rated_mhz} MHz. "
                         f"XMP/EXPO memory profile may be disabled in BIOS."
                     )
-                    result.deduct_score(5)
+                    result.deduct_score(15 if drop_pct >= 25 else 10)
                 else:
                     speed_summary = f"{running_mhz} MHz ({primary_type})"
 

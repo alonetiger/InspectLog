@@ -91,6 +91,7 @@ class InputReader:
                 ["netsh", "wlan", "show", "interfaces"],
                 capture_output=True,
                 timeout=5,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
             out = res.stdout.decode("cp437", errors="replace")
             for line in out.splitlines():
@@ -153,6 +154,7 @@ class InputReader:
                 ["netsh", "wlan", "show", "networks"],
                 capture_output=True,
                 timeout=5,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
             out_net = res_net.stdout.decode("cp437", errors="replace")
             ssids = [

@@ -8,6 +8,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
 from hardwareverify.constants import APP_DISPLAY_NAME, APP_NAME
+from hardwareverify.infra.config import load_theme_preference
 from hardwareverify.infra.logging import get_logger, setup_logging
 from hardwareverify.ui.main_window import MainWindow
 from hardwareverify.ui.theme import ThemeManager
@@ -17,7 +18,6 @@ logger = get_logger("app")
 
 def create_app() -> tuple[QApplication, MainWindow]:
     """Initialize and configure the Qt Application and Main Window."""
-    # Enable high-DPI scaling
     QApplication.setHighDpiScaleFactorRoundingPolicy(
         Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
     )
@@ -26,8 +26,8 @@ def create_app() -> tuple[QApplication, MainWindow]:
     app.setApplicationName(APP_NAME)
     app.setOrganizationName(APP_NAME)
 
-    # Apply default dark theme
-    ThemeManager.apply_theme(app, "dark")
+    # Apply persisted theme (defaults to modern Obsidian Carbon dark theme)
+    ThemeManager.apply_theme(app, load_theme_preference("dark"))
 
     window = MainWindow()
     return app, window

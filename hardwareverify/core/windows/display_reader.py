@@ -342,6 +342,7 @@ class DisplayReader:
             )
             if not res_match:
                 result.add_warning("Resolution mismatch between Win32 display settings and WMI")
+                result.deduct_score(12)
         elif len(res_sources) == 1:
             result.add_reading(
                 "resolution",
@@ -376,6 +377,9 @@ class DisplayReader:
                     sources=freq_sources,
                 ),
             )
+            if not freq_match:
+                result.add_warning("Refresh rate mismatch between Win32 display settings and WMI")
+                result.deduct_score(8)
         elif len(freq_sources) == 1:
             result.add_reading(
                 "refresh_rate",
@@ -409,6 +413,9 @@ class DisplayReader:
                     ],
                 ),
             )
+            if isinstance(bpp_val, int) and bpp_val < 24:
+                result.add_warning(f"Low display color depth ({bpp_val}-bit). Standard panels report 24-bit or 32-bit color.")
+                result.deduct_score(10)
 
         # 6. Connection / Bus Type
         if conn:

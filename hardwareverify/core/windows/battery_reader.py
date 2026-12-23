@@ -292,21 +292,21 @@ class BatteryReader:
                 ),
             )
 
-            # Deduct score according to wear:
+            # Stricter buyer-protective wear deductions:
             # <10% (Excellent): 0
-            # 10-25% (Good): up to 15 pts
-            # 25-40% (Fair): 15 to 37 pts (Warning zone)
-            # >40% (Replace): 40+ pts (Fail zone)
+            # 10-25% (Good): up to 21 pts
+            # 25-40% (Fair): 22 to 49 pts (Warning zone)
+            # >=40% (Replace): 50+ pts (Fail zone)
             if wear_pct < BATTERY_EXCELLENT_THRESHOLD:
                 deduction = 0
             elif wear_pct < BATTERY_GOOD_THRESHOLD:
-                deduction = int((wear_pct - BATTERY_EXCELLENT_THRESHOLD) * 1.0)
+                deduction = int((wear_pct - BATTERY_EXCELLENT_THRESHOLD) * 1.4)
             elif wear_pct < BATTERY_FAIR_THRESHOLD:
-                deduction = 15 + int((wear_pct - BATTERY_GOOD_THRESHOLD) * 1.5)
+                deduction = 22 + int((wear_pct - BATTERY_GOOD_THRESHOLD) * 1.8)
             else:
-                deduction = 40 + int((wear_pct - BATTERY_FAIR_THRESHOLD) * 2.0)
+                deduction = 50 + int((wear_pct - BATTERY_FAIR_THRESHOLD) * 2.0)
 
-            deduction = min(60, deduction)
+            deduction = min(75, deduction)
             result.deduct_score(deduction)
         else:
             result.add_reading(
@@ -335,19 +335,21 @@ class BatteryReader:
                     raw_value=cycle_cnt,
                 ),
             )
-            if cycle_cnt > 600:
+            if cycle_cnt > 800:
+                result.add_warning(f"Very high battery cycle count: {cycle_cnt} cycles (cell chemistry nearing end of life).")
+                result.deduct_score(22)
+            elif cycle_cnt > 500:
                 result.add_warning(f"High battery cycle count: {cycle_cnt} cycles.")
-                result.deduct_score(10)
-            elif cycle_cnt > 350:
+                result.deduct_score(14)
+            elif cycle_cnt > 300:
                 result.add_warning(f"Moderate battery cycles: {cycle_cnt} cycles.")
-                result.deduct_score(5)
+                result.deduct_score(8)
         else:
             result.add_reading(
                 "cycle_count",
                 VerifiedValue.unavailable("Cycle count not exposed by battery management controller (BMC/EC)"),
             )
-            # Cycle count missing is fairly common on some OEM firmware, mild deduction
-            result.deduct_score(5)
+            result.deduct_score(8)
 
         # E. Chemistry
         chem_code = static_rows[0].get("Chemistry") if static_rows else None

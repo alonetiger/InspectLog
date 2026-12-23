@@ -170,6 +170,9 @@ class GPUReader:
                 ("NVIDIA NVML", nv_name),
             ])
             mod_result.add_reading("gpu_model", name_val)
+            if "basic display adapter" in w_name.lower() or "generic" in w_name.lower():
+                mod_result.add_warning("Generic Microsoft Basic Display Adapter active — dedicated GPU driver missing or malfunctioning.")
+                mod_result.deduct_score(25)
 
             # B. Integrated vs Dedicated Classification
             gpu_type = _classify_gpu_type(w_name)
@@ -218,6 +221,9 @@ class GPUReader:
                 ("NVIDIA NVML", nv_drv),
             ])
             mod_result.add_reading("gpu_driver", driver_val)
+            if driver_val.is_available and driver_val.confidence == Confidence.LOW:
+                mod_result.add_warning("GPU driver version mismatch between WMI and NVIDIA NVML.")
+                mod_result.deduct_score(10)
 
             # E. Temperature
             nv_temp = matched_nv.get("temperature_c") if matched_nv else None
@@ -227,7 +233,10 @@ class GPUReader:
                     VerifiedValue.from_single(f"{nv_temp} °C", "NVIDIA NVML Thermal Sensor"),
                 )
                 if nv_temp > 85:
-                    mod_result.add_warning(f"Elevated GPU temperature ({nv_temp} °C).")
+                    mod_result.add_warning(f"Critical GPU temperature ({nv_temp} °C).")
+                    mod_result.deduct_score(20)
+                elif nv_temp > 75:
+                    mod_result.add_warning(f"Elevated idle/current GPU temperature ({nv_temp} °C).")
                     mod_result.deduct_score(10)
             else:
                 mod_result.add_reading(

@@ -144,13 +144,13 @@ class DisplayTestWindow(QDialog):
         self.hud_card.setObjectName("hudCard")
         self.hud_card.setStyleSheet("""
             QWidget#hudCard {
-                background-color: rgba(20, 24, 33, 230);
-                border: 1px solid rgba(255, 255, 255, 0.15);
+                background-color: rgba(18, 18, 16, 232);
+                border: 1px solid rgba(255, 255, 255, 0.16);
                 border-radius: 12px;
                 padding: 16px;
             }
             QLabel {
-                color: #FFFFFF;
+                color: #F5F5F4;
                 font-family: 'Segoe UI', system-ui, sans-serif;
             }
         """)
@@ -161,7 +161,7 @@ class DisplayTestWindow(QDialog):
         # Header: Slide indicator + Defect status
         header_row = QHBoxLayout()
         self.lbl_title = QLabel("Pattern 1 of 7: Pure Red")
-        self.lbl_title.setStyleSheet("font-size: 16px; font-weight: 700; color: #60A5FA;")
+        self.lbl_title.setStyleSheet("font-size: 16px; font-weight: 700; color: #34D399;")
         header_row.addWidget(self.lbl_title)
 
         header_row.addStretch()
@@ -196,7 +196,7 @@ class DisplayTestWindow(QDialog):
             ("Esc", "Finish Test"),
         ]
         for key, desc in hints:
-            lbl_item = QLabel(f"<b style='color:#93C5FD;'>[{key}]</b> <span style='color:#9CA3AF;'>{desc}</span>")
+            lbl_item = QLabel(f"<b style='color:#FBBF24;'>[{key}]</b> <span style='color:#A8A29E;'>{desc}</span>")
             lbl_item.setStyleSheet("font-size: 11px;")
             hints_row.addWidget(lbl_item)
 

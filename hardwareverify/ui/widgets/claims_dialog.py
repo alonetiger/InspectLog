@@ -29,9 +29,8 @@ class SellerClaimsDialog(QDialog):
 
     def __init__(self, current_claims: SellerClaims, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("InspectLog — Enter Seller Advertised Claims")
+        self.setWindowTitle("Inspect Log — Enter Seller Advertised Claims")
         self.resize(540, 520)
-
         self.claims = current_claims
         self._init_ui()
 
@@ -41,22 +40,21 @@ class SellerClaimsDialog(QDialog):
         main_layout.setContentsMargins(24, 24, 24, 24)
 
         title = QLabel("Compare Against Seller's Advertisement")
-        title.setObjectName("heroTitle")
+        title.setStyleSheet("font-size: 19px; font-weight: 800;")
         main_layout.addWidget(title)
 
         desc = QLabel(
-            "Enter what the seller claimed in their listing or text message. "
-            "InspectLog will highlight any shortfalls, fake specs, or downgraded components."
+            "Enter what the seller claimed in their listing or message. "
+            "Inspect Log will cross-check and highlight any shortfalls, fake specs, or downgraded components."
         )
         desc.setObjectName("textSecondary")
         desc.setWordWrap(True)
         main_layout.addWidget(desc)
 
-        # Form container
         form_frame = QFrame()
         form_frame.setObjectName("cardFrame")
         form_layout = QFormLayout(form_frame)
-        form_layout.setContentsMargins(20, 18, 20, 18)
+        form_layout.setContentsMargins(18, 18, 18, 18)
         form_layout.setSpacing(12)
         form_layout.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
 
@@ -122,14 +120,14 @@ class SellerClaimsDialog(QDialog):
         # Buttons
         btn_row = QHBoxLayout()
         btn_clear = QPushButton("Clear Claims")
-        btn_clear.setObjectName("dangerButton")
+        btn_clear.setObjectName("secondaryButton")
         btn_clear.clicked.connect(self._clear_claims)
         btn_row.addWidget(btn_clear)
 
         btn_row.addStretch()
 
         btn_cancel = QPushButton("Cancel")
-        btn_cancel.setObjectName("secondaryButton")
+        btn_cancel.setObjectName("subtleButton")
         btn_cancel.clicked.connect(self.reject)
         btn_row.addWidget(btn_cancel)
 

@@ -1,4 +1,4 @@
-"""Scan in-progress page with real-time module status tracking."""
+"""Scan in-progress page with real-time module status tracking and live detail text."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
@@ -17,7 +18,7 @@ from hardwareverify.ui.widgets.progress_panel import ProgressPanel
 
 
 class ScanPage(QWidget):
-    """Page displayed while an active scan is executing."""
+    """Page displayed while an active scan or full stress test is executing."""
 
     scan_cancelled = Signal()
     view_results_requested = Signal()
@@ -25,18 +26,16 @@ class ScanPage(QWidget):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self._start_time: float = 0.0
-
         self._setup_ui()
 
-        # Elapsed timer
         self._timer = QTimer(self)
         self._timer.setInterval(500)
         self._timer.timeout.connect(self._update_elapsed)
 
     def _setup_ui(self) -> None:
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(40, 36, 40, 36)
-        layout.setSpacing(20)
+        layout.setContentsMargins(40, 32, 40, 32)
+        layout.setSpacing(18)
 
         # Header
         top_layout = QHBoxLayout()
@@ -66,27 +65,43 @@ class ScanPage(QWidget):
 
         layout.addLayout(top_layout)
 
-        # Progress Panel
+        # Scrollable Progress Panel (fits 10+ modules plus stress steps comfortably)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        holder = QWidget()
+        holder.setObjectName("scrollContent")
+        holder_layout = QVBoxLayout(holder)
+        holder_layout.setContentsMargins(0, 0, 4, 0)
+
         self.progress_panel = ProgressPanel()
-        layout.addWidget(self.progress_panel)
+        holder_layout.addWidget(self.progress_panel)
+        holder_layout.addStretch()
 
-        layout.addStretch()
+        scroll.setWidget(holder)
+        layout.addWidget(scroll, 1)
 
-    def prepare_scan(self, module_defs: list[tuple[str, str, str]]) -> None:
+    def prepare_scan(self, module_defs: list[tuple[str, str, str]], title: str = "Hardware Verification in Progress") -> None:
         """Reset and configure the list of modules to test."""
         self.progress_panel.set_modules(module_defs)
         self.progress_panel.set_progress(0)
         self.cancel_btn.setVisible(True)
+        self.cancel_btn.setEnabled(True)
         self.view_btn.setVisible(False)
-        self.title_lbl.setText("Hardware Verification in Progress")
+        self.title_lbl.setText(title)
+        self.time_lbl.setText("Elapsed: 00:00")
         self._start_time = time.time()
         self._timer.start()
 
-    def update_module_started(self, module_name: str) -> None:
+    def update_module_started(self, module_name: str, display_name: str = "") -> None:
         self.progress_panel.set_module_running(module_name)
+        if display_name:
+            self.progress_panel.set_detail(f"Running {display_name}...")
 
     def update_module_completed(self, module_name: str, has_warnings: bool, has_errors: bool) -> None:
         self.progress_panel.set_module_completed(module_name, has_warnings, has_errors)
+
+    def update_status_message(self, msg: str) -> None:
+        self.progress_panel.set_detail(msg)
 
     def update_progress(self, pct: int) -> None:
         self.progress_panel.set_progress(pct)
@@ -94,8 +109,16 @@ class ScanPage(QWidget):
     def mark_scan_finished(self) -> None:
         self._timer.stop()
         self.title_lbl.setText("Scan Complete")
+        self.progress_panel.set_detail("All checks finished. Opening in-app report...")
         self.cancel_btn.setVisible(False)
         self.view_btn.setVisible(True)
+
+    def mark_scan_cancelled(self) -> None:
+        self._timer.stop()
+        self.cancel_btn.setEnabled(False)
+
+    def refresh_theme(self) -> None:
+        self.progress_panel.refresh_theme()
 
     def _update_elapsed(self) -> None:
         elapsed_sec = int(time.time() - self._start_time)

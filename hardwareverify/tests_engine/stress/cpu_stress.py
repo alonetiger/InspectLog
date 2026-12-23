@@ -48,6 +48,7 @@ def run_cpu_stress_test(
     duration_s: int = 30,
     progress_callback: Callable[[int, str, dict[str, Any]], None] | None = None,
     cancel_check: Callable[[], bool] | None = None,
+    emergency_stop_c: float = THERMAL_EMERGENCY_STOP_C,
 ) -> dict[str, Any]:
     """Execute multi-core CPU stress test while logging temperatures and detecting throttling.
 
@@ -120,11 +121,11 @@ def run_cpu_stress_test(
                 out["max_temperature_c"] = max(out["max_temperature_c"], cur_temp)
 
                 # Emergency Thermal Abort Guard
-                if cur_temp >= THERMAL_EMERGENCY_STOP_C:
+                if cur_temp >= emergency_stop_c:
                     logger.critical("EMERGENCY THERMAL CUTOFF: CPU reached %s°C!", cur_temp)
                     out["emergency_aborted"] = True
                     out["verdict"] = f"CRITICAL: Emergency Abort at {cur_temp}°C (Overheating)"
-                    out["error_message"] = f"CPU temperature exceeded safety threshold ({cur_temp}°C > {THERMAL_EMERGENCY_STOP_C}°C)"
+                    out["error_message"] = f"CPU temperature exceeded safety threshold ({cur_temp}°C > {emergency_stop_c}°C)"
                     break
 
             sample = {
@@ -135,8 +136,8 @@ def run_cpu_stress_test(
             }
             out["samples"].append(sample)
 
-            # Record baseline clock after first 3 seconds
-            if elapsed == 3 and clock_samples:
+            # Record baseline clock after at least 3 seconds
+            if baseline_clock == 0.0 and elapsed >= 3 and clock_samples:
                 baseline_clock = sum(clock_samples) / len(clock_samples)
 
             # Check for thermal throttling
@@ -167,13 +168,15 @@ def run_cpu_stress_test(
     if out["min_clock_mhz"] == 999999.0:
         out["min_clock_mhz"] = 0.0
 
-    # Final verdict assignment
-    if not out["emergency_aborted"]:
+    # Final verdict assignment (preserve cancellation & emergency abort messages)
+    if not out["emergency_aborted"] and not out["error_message"]:
         if out["throttling_detected"]:
             out["verdict"] = f"Thermal Throttling Detected ({out['clock_drop_pct']}% clock reduction under heat)"
         elif out["max_temperature_c"] > 88.0:
             out["verdict"] = f"High Operating Temperatures ({out['max_temperature_c']}°C peak)"
         else:
             out["verdict"] = "Stable & Optimal Performance"
+    elif out["error_message"] and "cancelled" in out["error_message"].lower() and not out["emergency_aborted"]:
+        out["verdict"] = "Cancelled by user"
 
     return out

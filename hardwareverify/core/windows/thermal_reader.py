@@ -56,8 +56,14 @@ class ThermalReader:
                 ),
             )
             if avg_cpu > 85:
-                result.add_warning(f"High idle/current CPU temperature ({avg_cpu} °C).")
-                result.deduct_score(15)
+                result.add_warning(f"Critical idle/current CPU temperature ({avg_cpu} °C). Thermal paste or fan failure likely.")
+                result.deduct_score(25)
+            elif avg_cpu > 70:
+                result.add_warning(f"High idle/current CPU temperature ({avg_cpu} °C). Cooling may be degraded.")
+                result.deduct_score(12)
+            elif avg_cpu > 60:
+                result.add_warning(f"Elevated idle/current CPU temperature ({avg_cpu} °C).")
+                result.deduct_score(6)
         else:
             result.add_reading(
                 "cpu_temperature",

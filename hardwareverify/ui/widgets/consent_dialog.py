@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialog,
     QFrame,
@@ -12,6 +11,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from hardwareverify.ui.theme import ThemeManager
+
 
 class StressTestConsentDialog(QDialog):
     """Explains system load, heat, and fan noise before launching a Full Test."""
@@ -19,45 +20,47 @@ class StressTestConsentDialog(QDialog):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Consent Required — Intensive Hardware Tests")
-        # A fixed height clipped the safeguards list on 125%+ display scaling
-        self.setMinimumWidth(540)
+        self.setFixedSize(530, 380)
         self.setModal(True)
 
         self._setup_ui()
 
     def _setup_ui(self) -> None:
+        c = ThemeManager.get_colors()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 24, 24, 24)
         layout.setSpacing(16)
 
-        # Title
-        title = QLabel("⚠️ System Stress Test Consent")
-        title.setObjectName("warningText")
-        title.setStyleSheet("font-size: 18px; font-weight: 700;")
+        title = QLabel("⚠ System Stress Test Consent")
+        title.setStyleSheet(f"font-size: 18px; font-weight: 800; color: {c['accent_warning']};")
         layout.addWidget(title)
 
-        # Information body
+        card = QFrame()
+        card.setObjectName("highlightCard")
+        card_layout = QVBoxLayout(card)
+        card_layout.setContentsMargins(16, 14, 16, 14)
+
         info = QLabel(
-            "You are about to launch a Full Hardware Verification scan. "
-            "This will execute intensive stress workloads designed to test stability:\n\n"
-            "• High CPU & GPU utilization (expect elevated fan noise and heat)\n"
-            "• Safe temp-file write-verification across storage to detect fake drives\n"
-            "• Memory bit-pattern integrity testing\n"
-            "• 60-second battery discharge rate stability sampling\n\n"
+            "You are about to launch a Full Verification Test. "
+            "This executes active stress & benchmark workloads to test real stability:\n\n"
+            "• Multi-core CPU stress & thermal throttling check (30s, higher fan noise/heat)\n"
+            "• RAM bit-pattern integrity test (checkerboard, walking 1s/0s, PRNG)\n"
+            "• Drive sequential & random 4K speed benchmark (safe temp file)\n\n"
             "Safety safeguards:\n"
             "• Automatic thermal emergency cut-off if CPU reaches 95°C\n"
-            "• Only safe temporary files are used; your personal files are never touched\n"
-            "• All tests can be cancelled at any point"
+            "• Only safe temporary files are used; personal files are never touched\n"
+            "• You can cancel at any point and all temp files are cleaned up"
         )
         info.setWordWrap(True)
-        info.setStyleSheet("font-size: 12px; line-height: 140%;")
-        layout.addWidget(info)
+        info.setStyleSheet("font-size: 12px; line-height: 145%;")
+        card_layout.addWidget(info)
+        layout.addWidget(card)
 
         layout.addStretch()
 
-        # Action Buttons
         btn_layout = QHBoxLayout()
         btn_layout.setSpacing(12)
+        btn_layout.addStretch()
 
         self.cancel_btn = QPushButton("Cancel")
         self.cancel_btn.setObjectName("secondaryButton")

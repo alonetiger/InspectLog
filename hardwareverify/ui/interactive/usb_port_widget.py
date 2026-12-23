@@ -1,12 +1,11 @@
-"""Interactive USB Port insertion and connectivity diagnostic widget."""
+"""Interactive USB Port insertion and connectivity diagnostic widget (zero-blue, theme-aware)."""
 
 from __future__ import annotations
 
-import sys
 import time
 from typing import Any
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -21,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from hardwareverify.core.windows.wmi_helpers import safe_wmi_query
 from hardwareverify.infra.logging import get_logger
+from hardwareverify.ui.theme import ThemeManager
 
 logger = get_logger("usb_port_widget")
 
@@ -34,7 +34,7 @@ class USBPortWidget(QWidget):
         self._verified_ports: list[dict[str, str]] = []
 
         self._poll_timer = QTimer(self)
-        self._poll_timer.setInterval(1500)  # Check every 1.5 seconds
+        self._poll_timer.setInterval(1800)
         self._poll_timer.timeout.connect(self._check_usb_changes)
 
         self._init_ui()
@@ -48,21 +48,12 @@ class USBPortWidget(QWidget):
 
         header_row = QHBoxLayout()
         lbl_title = QLabel("USB Port Physical Detection Test")
-        lbl_title.setStyleSheet("font-size: 16px; font-weight: 700; color: #E2E8F0;")
+        lbl_title.setStyleSheet("font-size: 16px; font-weight: 700;")
         header_row.addWidget(lbl_title)
-
         header_row.addStretch()
 
         self.lbl_counter = QLabel("0 USB Ports Tested")
-        self.lbl_counter.setStyleSheet("""
-            background-color: #1E293B;
-            color: #38BDF8;
-            font-size: 13px;
-            font-weight: 600;
-            padding: 6px 14px;
-            border-radius: 8px;
-            border: 1px solid #334155;
-        """)
+        self.lbl_counter.setObjectName("counterBadge")
         header_row.addWidget(self.lbl_counter)
         layout.addLayout(header_row)
 
@@ -70,86 +61,39 @@ class USBPortWidget(QWidget):
             "Plug a USB drive, mouse, or phone cable into each physical USB port on your machine one by one. "
             "As each port registers data transfer, it will appear in the verified list below."
         )
-        desc.setStyleSheet("color: #94A3B8; font-size: 13px;")
+        desc.setObjectName("textSecondary")
         desc.setWordWrap(True)
         layout.addWidget(desc)
 
-        # Status notification box
         self.notify_box = QFrame()
-        self.notify_box.setStyleSheet("""
-            QFrame {
-                background-color: #1E293B;
-                border: 1px solid #334155;
-                border-radius: 8px;
-                padding: 10px;
-            }
-        """)
+        self.notify_box.setObjectName("vitalBadge")
         notify_layout = QHBoxLayout(self.notify_box)
+        notify_layout.setContentsMargins(14, 10, 14, 10)
         self.lbl_notify = QLabel("Waiting for device insertion on any USB port...")
-        self.lbl_notify.setStyleSheet("color: #CBD5E1; font-size: 13px; font-weight: 500;")
+        self.lbl_notify.setObjectName("textSecondary")
         notify_layout.addWidget(self.lbl_notify)
         layout.addWidget(self.notify_box)
 
-        # Verified Ports Table
         self.table = QTableWidget(0, 3)
         self.table.setHorizontalHeaderLabels(["Port #", "Device Detected", "Time Verified"])
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-        self.table.setStyleSheet("""
-            QTableWidget {
-                background-color: #0F172A;
-                color: #F8FAFC;
-                border: 1px solid #334155;
-                border-radius: 8px;
-                gridline-color: #1E293B;
-            }
-            QHeaderView::section {
-                background-color: #1E293B;
-                color: #94A3B8;
-                font-weight: 600;
-                padding: 6px;
-                border: none;
-            }
-        """)
+        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         layout.addWidget(self.table, 1)
 
-        # Bottom actions
         btn_row = QHBoxLayout()
         self.btn_manual = QPushButton("+ Manually Confirm Port")
-        self.btn_manual.setStyleSheet("""
-            QPushButton {
-                background-color: #334155;
-                color: #E2E8F0;
-                font-weight: 600;
-                padding: 8px 16px;
-                border-radius: 6px;
-                border: none;
-            }
-            QPushButton:hover { background-color: #475569; }
-        """)
+        self.btn_manual.setObjectName("secondaryButton")
         self.btn_manual.clicked.connect(self._manual_confirm)
         btn_row.addWidget(self.btn_manual)
-
         btn_row.addStretch()
 
         self.btn_pass = QPushButton("✓ Mark USB Ports Passed")
-        self.btn_pass.setStyleSheet("""
-            QPushButton {
-                background-color: #064E3B;
-                color: #34D399;
-                font-weight: 600;
-                padding: 8px 18px;
-                border-radius: 6px;
-                border: 1px solid #059669;
-            }
-            QPushButton:hover { background-color: #059669; color: white; }
-        """)
+        self.btn_pass.setObjectName("softPassButton")
         self.btn_pass.clicked.connect(self._mark_passed)
         btn_row.addWidget(self.btn_pass)
-
         layout.addLayout(btn_row)
 
     def _take_baseline_snapshot(self) -> None:
-        """Record all currently connected USB devices at start of test."""
         devs = safe_wmi_query(
             "Win32_PnPEntity",
             fields=["DeviceID", "Name"],
@@ -162,7 +106,8 @@ class USBPortWidget(QWidget):
         logger.info("USB test initialized with %d baseline devices", len(self._baseline_device_ids))
 
     def _check_usb_changes(self) -> None:
-        """Poll for new USB devices plugged in."""
+        if not self.isVisible():
+            return
         current_devs = safe_wmi_query(
             "Win32_PnPEntity",
             fields=["DeviceID", "Name", "Description"],
@@ -172,11 +117,11 @@ class USBPortWidget(QWidget):
             did = str(d.get("DeviceID") or "").upper()
             name = d.get("Name") or d.get("Description") or "USB Device"
             if did and did not in self._baseline_device_ids:
-                # New device connected!
                 self._baseline_device_ids.add(did)
                 self._record_port(name)
 
     def _record_port(self, device_name: str) -> None:
+        c = ThemeManager.get_colors()
         port_num = len(self._verified_ports) + 1
         time_str = time.strftime("%H:%M:%S")
 
@@ -193,25 +138,15 @@ class USBPortWidget(QWidget):
         self.table.setItem(row, 2, QTableWidgetItem(time_str))
 
         self.lbl_counter.setText(f"{len(self._verified_ports)} USB Port(s) Verified")
-        self.lbl_counter.setStyleSheet("""
-            background-color: #064E3B;
-            color: #34D399;
-            font-size: 13px;
-            font-weight: 600;
-            padding: 6px 14px;
-            border-radius: 8px;
-        """)
+        self.lbl_counter.setObjectName("counterBadgeOk")
+        self.lbl_counter.style().unpolish(self.lbl_counter)
+        self.lbl_counter.style().polish(self.lbl_counter)
 
         self.lbl_notify.setText(f"✓ New USB device detected: {device_name}")
-        self.lbl_notify.setStyleSheet("color: #34D399; font-size: 13px; font-weight: 600;")
-        self.notify_box.setStyleSheet("""
-            QFrame {
-                background-color: #064E3B;
-                border: 1px solid #059669;
-                border-radius: 8px;
-                padding: 10px;
-            }
-        """)
+        self.lbl_notify.setStyleSheet(f"color: {c['accent_success_text']}; font-size: 13px; font-weight: 700;")
+        self.notify_box.setObjectName("successCard")
+        self.notify_box.style().unpolish(self.notify_box)
+        self.notify_box.style().polish(self.notify_box)
 
     def _manual_confirm(self) -> None:
         self._record_port("Manual Port Verification")
@@ -221,12 +156,15 @@ class USBPortWidget(QWidget):
             self._manual_confirm()
         self.lbl_notify.setText("✓ USB ports confirmed functional")
 
+    def stop_polling(self) -> None:
+        if self._poll_timer.isActive():
+            self._poll_timer.stop()
+
     def closeEvent(self, event) -> None:
-        self._poll_timer.stop()
+        self.stop_polling()
         super().closeEvent(event)
 
     def get_test_summary(self) -> dict[str, Any]:
-        """Return verification outcome for report generation."""
         count = len(self._verified_ports)
         return {
             "verified_ports_count": count,

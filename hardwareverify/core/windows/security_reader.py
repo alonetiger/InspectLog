@@ -94,7 +94,7 @@ class SecurityReader:
             )
             if not sec_boot_reg:
                 result.add_warning("Secure Boot is Disabled. Recommended to enable in UEFI firmware.")
-                result.deduct_score(5)
+                result.deduct_score(12)
         else:
             result.add_reading(
                 "secure_boot",
@@ -121,13 +121,19 @@ class SecurityReader:
                     raw_value=t,
                 ),
             )
+            if not is_enabled:
+                result.add_warning("TPM chip is present but disabled in UEFI/BIOS.")
+                result.deduct_score(15)
+            elif spec_ver.startswith("1."):
+                result.add_warning(f"Legacy TPM {spec_ver} detected (TPM 2.0 required for Windows 11 security).")
+                result.deduct_score(10)
         else:
             result.add_reading(
                 "tpm_present",
                 VerifiedValue.from_single("Not Detected / Missing", "WMI:MicrosoftTpm"),
             )
             result.add_warning("No active TPM chip detected. Windows 11 features and BitLocker may be unsupported.")
-            result.deduct_score(10)
+            result.deduct_score(18)
 
         # 3. MDM / Enterprise Management Enrollment (Critical buyer warning!)
         mdm_providers = _check_mdm_enrollments()
@@ -146,7 +152,7 @@ class SecurityReader:
                 f"The device may be enterprise-owned, remotely tracked, or subject to remote locking/wiping. "
                 f"Ensure the organization removes the device from their MDM tenant before purchase."
             )
-            result.deduct_score(40)
+            result.deduct_score(55)
         else:
             result.add_reading(
                 "mdm_enrolled",
@@ -161,7 +167,7 @@ class SecurityReader:
         )
         if is_dom:
             result.add_warning(f"Device is joined to a corporate domain ({dom_desc}).")
-            result.deduct_score(15)
+            result.deduct_score(20)
 
         duration = time.perf_counter() - start_time
         result.finalize(duration)

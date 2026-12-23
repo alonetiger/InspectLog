@@ -1,137 +1,116 @@
-"""UI theme definitions and manager for the "Glass Transparent" theme, in dark and light variants.
-
-Qt stylesheets cannot blur what is behind a widget, so the glass look is built in two layers:
-an aurora backdrop painted by ``GlassBackdrop`` behind every page, and translucent cards with
-a light rim and a top-to-bottom sheen drawn by the stylesheet on top of it.
-"""
+"""UI Theme definitions and manager — modern zero-blue Obsidian Carbon & Warm Stone themes."""
 
 from __future__ import annotations
 
-import sys
+from PySide6.QtWidgets import QApplication
 
-from PySide6.QtCore import QPointF, Qt
-from PySide6.QtGui import QColor, QLinearGradient, QPainter, QRadialGradient
-from PySide6.QtWidgets import QApplication, QWidget
-
-COLORS_DARK = {
-    # Backdrop: deep navy base with violet, cyan and pink aurora glows
-    "bg_main": "#070b1a",
-    "bg_main_end": "#0c1230",
-    "glow_1": "#7c3aed",
-    "glow_2": "#06b6d4",
-    "glow_3": "#ec4899",
-    "glow_alpha": "0.42",
-    # Glass surfaces
-    "bg_card": "rgba(255, 255, 255, 0.07)",
-    "bg_card_top": "rgba(255, 255, 255, 0.11)",
-    "bg_card_bottom": "rgba(255, 255, 255, 0.04)",
-    "bg_card_alt": "rgba(255, 255, 255, 0.08)",
-    "bg_card_hover": "rgba(255, 255, 255, 0.14)",
-    "bg_sunken": "rgba(3, 6, 20, 0.45)",
-    "bg_dialog": "#0d1330",
-    "bg_dialog_end": "#141a3d",
-    "bg_popup": "#151b3f",
-    "border_subtle": "rgba(255, 255, 255, 0.12)",
-    "border_strong": "rgba(255, 255, 255, 0.24)",
-    "border_glow": "rgba(167, 139, 250, 0.55)",
-    # Accents
-    "accent_primary": "#8b5cf6",
-    "accent_primary_end": "#06b6d4",
-    "accent_primary_hover": "#7c3aed",
-    "accent_primary_hover_end": "#0891b2",
-    "accent_success": "#34d399",
-    "accent_warning": "#fbbf24",
-    "accent_danger": "#f87171",
-    "accent_info": "#38bdf8",
-    "tint_success": "rgba(52, 211, 153, 0.14)",
-    "tint_warning": "rgba(251, 191, 36, 0.14)",
-    "tint_danger": "rgba(248, 113, 113, 0.14)",
-    "tint_info": "rgba(56, 189, 248, 0.14)",
-    "rim_success": "rgba(52, 211, 153, 0.40)",
-    "rim_warning": "rgba(251, 191, 36, 0.40)",
-    "rim_danger": "rgba(248, 113, 113, 0.45)",
-    # Text
-    "text_primary": "#f5f7ff",
-    "text_secondary": "#aab4d4",
-    "text_muted": "#6f7aa0",
-    "text_on_accent": "#ffffff",
-    "gauge_bg": "#26ffffff",
+# Zero-blue modern dark theme: Obsidian Carbon + Emerald + Warm Amber
+COLORS_DARK: dict[str, str] = {
+    "name": "dark",
+    "bg_main": "#0D0D0C",
+    "bg_elevated": "#141413",
+    "bg_card": "#1A1A18",
+    "bg_card_alt": "#242421",
+    "bg_card_hover": "#2E2E2A",
+    "bg_input": "#141413",
+    "accent_primary": "#10B981",
+    "accent_primary_hover": "#059669",
+    "accent_primary_pressed": "#047857",
+    "accent_primary_soft": "rgba(16, 185, 129, 0.14)",
+    "accent_primary_border": "rgba(16, 185, 129, 0.45)",
+    "accent_secondary": "#F59E0B",
+    "accent_secondary_soft": "rgba(245, 158, 11, 0.14)",
+    "accent_secondary_border": "rgba(245, 158, 11, 0.42)",
+    "accent_copper": "#F97316",
+    "accent_success": "#10B981",
+    "accent_success_text": "#34D399",
+    "accent_success_bg": "#064E3B",
+    "accent_warning": "#F59E0B",
+    "accent_warning_text": "#FBBF24",
+    "accent_warning_bg": "#451A03",
+    "accent_danger": "#EF4444",
+    "accent_danger_text": "#F87171",
+    "accent_danger_bg": "#450A0A",
+    "accent_info": "#F59E0B",
+    "text_primary": "#F5F5F4",
+    "text_secondary": "#A8A29E",
+    "text_muted": "#78716C",
+    "text_on_accent": "#FFFFFF",
+    "border_subtle": "#2A2A26",
+    "border_strong": "#3F3F39",
+    "gauge_bg": "#282824",
+    "hero_grad_start": "#1D1D1A",
+    "hero_grad_end": "#121210",
+    "table_grid": "#242421",
+    "canvas_bg": "#111110",
 }
 
-COLORS_LIGHT = {
-    "bg_main": "#eef1ff",
-    "bg_main_end": "#f8f9ff",
-    "glow_1": "#a78bfa",
-    "glow_2": "#22d3ee",
-    "glow_3": "#f472b6",
-    "glow_alpha": "0.38",
-    "bg_card": "rgba(255, 255, 255, 0.55)",
-    "bg_card_top": "rgba(255, 255, 255, 0.78)",
-    "bg_card_bottom": "rgba(255, 255, 255, 0.48)",
-    "bg_card_alt": "rgba(255, 255, 255, 0.62)",
-    "bg_card_hover": "rgba(255, 255, 255, 0.85)",
-    "bg_sunken": "rgba(15, 23, 42, 0.05)",
-    "bg_dialog": "#f3f4ff",
-    "bg_dialog_end": "#fbfbff",
-    "bg_popup": "#ffffff",
-    "border_subtle": "rgba(15, 23, 42, 0.09)",
-    "border_strong": "rgba(15, 23, 42, 0.18)",
-    "border_glow": "rgba(124, 58, 237, 0.45)",
-    "accent_primary": "#7c3aed",
-    "accent_primary_end": "#0891b2",
-    "accent_primary_hover": "#6d28d9",
-    "accent_primary_hover_end": "#0e7490",
+# Zero-blue modern light theme: Warm Stone + Deep Emerald + Amber
+COLORS_LIGHT: dict[str, str] = {
+    "name": "light",
+    "bg_main": "#F4F2ED",
+    "bg_elevated": "#ECE9E1",
+    "bg_card": "#FFFFFF",
+    "bg_card_alt": "#EFECE5",
+    "bg_card_hover": "#E4E0D6",
+    "bg_input": "#FAF9F6",
+    "accent_primary": "#059669",
+    "accent_primary_hover": "#047857",
+    "accent_primary_pressed": "#065F46",
+    "accent_primary_soft": "rgba(5, 150, 105, 0.10)",
+    "accent_primary_border": "rgba(5, 150, 105, 0.40)",
+    "accent_secondary": "#D97706",
+    "accent_secondary_soft": "rgba(217, 119, 6, 0.10)",
+    "accent_secondary_border": "rgba(217, 119, 6, 0.40)",
+    "accent_copper": "#EA580C",
     "accent_success": "#059669",
-    "accent_warning": "#b45309",
-    "accent_danger": "#dc2626",
-    "accent_info": "#0284c7",
-    "tint_success": "rgba(5, 150, 105, 0.10)",
-    "tint_warning": "rgba(217, 119, 6, 0.10)",
-    "tint_danger": "rgba(220, 38, 38, 0.09)",
-    "tint_info": "rgba(2, 132, 199, 0.10)",
-    "rim_success": "rgba(5, 150, 105, 0.35)",
-    "rim_warning": "rgba(217, 119, 6, 0.35)",
-    "rim_danger": "rgba(220, 38, 38, 0.35)",
-    "text_primary": "#0f172a",
-    "text_secondary": "#475569",
-    "text_muted": "#8a94ad",
-    "text_on_accent": "#ffffff",
-    "gauge_bg": "#1a0f172a",
+    "accent_success_text": "#065F46",
+    "accent_success_bg": "#D1FAE5",
+    "accent_warning": "#D97706",
+    "accent_warning_text": "#92400E",
+    "accent_warning_bg": "#FEF3C7",
+    "accent_danger": "#DC2626",
+    "accent_danger_text": "#991B1B",
+    "accent_danger_bg": "#FEE2E2",
+    "accent_info": "#D97706",
+    "text_primary": "#1C1917",
+    "text_secondary": "#57534E",
+    "text_muted": "#78716C",
+    "text_on_accent": "#FFFFFF",
+    "border_subtle": "#E2DED4",
+    "border_strong": "#CBC5B8",
+    "gauge_bg": "#E5E2DA",
+    "hero_grad_start": "#FFFFFF",
+    "hero_grad_end": "#F2EFE8",
+    "table_grid": "#EAE6DD",
+    "canvas_bg": "#FAF9F6",
 }
 
 
-def build_stylesheet(colors: dict[str, str]) -> str:
-    """Generate Qt stylesheet for given color mapping."""
-    c = colors
-    glass = f"qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {c['bg_card_top']}, stop:1 {c['bg_card_bottom']})"
-    accent = f"qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {c['accent_primary']}, stop:1 {c['accent_primary_end']})"
-    accent_hover = (
-        f"qlineargradient(x1:0, y1:0, x2:1, y2:0, "
-        f"stop:0 {c['accent_primary_hover']}, stop:1 {c['accent_primary_hover_end']})"
-    )
-    dialog_bg = f"qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {c['bg_dialog']}, stop:1 {c['bg_dialog_end']})"
-
+def build_stylesheet(c: dict[str, str]) -> str:
+    """Generate a cohesive Qt stylesheet for the given zero-blue color palette."""
     return f"""
-    QMainWindow {{
+    QMainWindow, QWidget#centralWidget, QDialog {{
         background-color: {c["bg_main"]};
+        color: {c["text_primary"]};
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        font-size: 13px;
     }}
 
     QWidget {{
         color: {c["text_primary"]};
-        font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
-        font-size: 13px;
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
     }}
 
-    QDialog, QMessageBox {{
-        background: {dialog_bg};
+    QWidget#scrollContent {{
+        background-color: transparent;
     }}
 
-    /* ---------- Glass surfaces ---------- */
-
-    QFrame#cardFrame, QFrame#heroCard {{
-        background: {glass};
+    /* Cards & Surfaces */
+    QFrame#cardFrame {{
+        background-color: {c["bg_card"]};
         border: 1px solid {c["border_subtle"]};
-        border-radius: 18px;
+        border-radius: 14px;
     }}
 
     QFrame#cardFrame:hover {{
@@ -139,108 +118,197 @@ def build_stylesheet(colors: dict[str, str]) -> str:
     }}
 
     QFrame#heroCard {{
-        border: 1px solid {c["border_glow"]};
-        border-radius: 22px;
+        background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {c["hero_grad_start"]}, stop:1 {c["hero_grad_end"]});
+        border: 1px solid {c["accent_primary_border"]};
+        border-radius: 16px;
     }}
 
-    QFrame#sunkenPanel, QFrame#vitalBadge {{
-        background-color: {c["bg_sunken"]};
+    QFrame#vitalBadge {{
+        background-color: {c["bg_elevated"]};
         border: 1px solid {c["border_subtle"]};
-        border-radius: 12px;
+        border-radius: 10px;
     }}
 
-    QFrame#highlightCard, QFrame#warningCard {{
-        background-color: {c["tint_warning"]};
-        border: 1px solid {c["rim_warning"]};
-        border-radius: 12px;
+    QFrame#identityBanner {{
+        background-color: {c["bg_elevated"]};
+        border: 1px solid {c["border_subtle"]};
+        border-radius: 8px;
+    }}
+
+    QFrame#highlightCard {{
+        background-color: {c["accent_secondary_soft"]};
+        border: 1px solid {c["accent_secondary_border"]};
+        border-radius: 10px;
     }}
 
     QFrame#dangerCard {{
-        background-color: {c["tint_danger"]};
-        border: 1px solid {c["rim_danger"]};
-        border-radius: 12px;
+        background-color: rgba(239, 68, 68, 0.11);
+        border: 1px solid rgba(239, 68, 68, 0.42);
+        border-radius: 10px;
     }}
 
     QFrame#successCard {{
-        background-color: {c["tint_success"]};
-        border: 1px solid {c["rim_success"]};
-        border-radius: 12px;
+        background-color: {c["accent_primary_soft"]};
+        border: 1px solid {c["accent_primary_border"]};
+        border-radius: 10px;
     }}
 
-    /* ---------- Buttons ---------- */
-
+    /* Buttons */
     QPushButton {{
-        background: {accent};
+        background-color: {c["accent_primary"]};
         color: {c["text_on_accent"]};
-        border: 1px solid rgba(255, 255, 255, 0.18);
-        border-radius: 10px;
+        border: 1px solid transparent;
+        border-radius: 8px;
         padding: 9px 18px;
-        font-weight: 600;
+        font-weight: 700;
+        font-size: 13px;
     }}
 
     QPushButton:hover {{
-        background: {accent_hover};
-        border: 1px solid rgba(255, 255, 255, 0.30);
+        background-color: {c["accent_primary_hover"]};
+    }}
+
+    QPushButton:pressed {{
+        background-color: {c["accent_primary_pressed"]};
     }}
 
     QPushButton:disabled {{
-        background: {c["bg_card_alt"]};
+        background-color: {c["bg_card_alt"]};
         color: {c["text_muted"]};
         border: 1px solid {c["border_subtle"]};
     }}
 
     QPushButton#heroButton {{
+        background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {c["accent_primary"]}, stop:1 {c["accent_primary_hover"]});
+        color: {c["text_on_accent"]};
         font-size: 17px;
-        font-weight: 700;
-        border-radius: 14px;
-        padding: 12px 40px;
+        font-weight: 800;
+        border-radius: 12px;
+        padding: 12px 36px;
+        border: 1px solid {c["accent_primary_border"]};
     }}
 
-    QPushButton#secondaryButton, QPushButton#filterChip {{
-        background: {c["bg_card_alt"]};
+    QPushButton#heroButton:hover {{
+        background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {c["accent_primary_hover"]}, stop:1 {c["accent_primary_pressed"]});
+    }}
+
+    QPushButton#secondaryButton {{
+        background-color: {c["bg_card_alt"]};
         color: {c["text_primary"]};
         border: 1px solid {c["border_subtle"]};
+        font-weight: 600;
+        padding: 8px 14px;
+        border-radius: 8px;
     }}
 
-    QPushButton#secondaryButton:hover, QPushButton#filterChip:hover:!checked {{
-        background: {c["bg_card_hover"]};
-        border: 1px solid {c["border_strong"]};
+    QPushButton#secondaryButton:hover {{
+        background-color: {c["bg_card_hover"]};
+        border-color: {c["border_strong"]};
     }}
 
-    QPushButton#secondaryButton::menu-indicator {{
-        subcontrol-position: right center;
-        right: 8px;
-    }}
-
-    QPushButton#filterChip {{
+    QPushButton#subtleButton {{
+        background-color: transparent;
         color: {c["text_secondary"]};
-        border-radius: 15px;
-        padding: 6px 14px;
+        border: 1px solid {c["border_subtle"]};
+        font-weight: 600;
         font-size: 12px;
+        padding: 6px 12px;
+        border-radius: 8px;
     }}
 
-    QPushButton#filterChip:checked {{
-        background: {accent};
-        color: {c["text_on_accent"]};
-        border: 1px solid rgba(255, 255, 255, 0.25);
+    QPushButton#subtleButton:hover {{
+        background-color: {c["bg_card_alt"]};
+        color: {c["text_primary"]};
+        border-color: {c["border_strong"]};
     }}
 
     QPushButton#dangerButton {{
-        background: {c["tint_danger"]};
-        color: {c["accent_danger"]};
-        border: 1px solid {c["rim_danger"]};
+        background-color: {c["accent_danger"]};
+        color: #FFFFFF;
+        border: 1px solid transparent;
     }}
 
     QPushButton#dangerButton:hover {{
-        background: {c["accent_danger"]};
-        color: {c["text_on_accent"]};
+        background-color: #B91C1C;
     }}
 
-    /* ---------- Text ---------- */
+    QPushButton#softPassButton {{
+        background-color: {c["accent_success_bg"]};
+        color: {c["accent_success_text"]};
+        border: 1px solid {c["accent_primary_border"]};
+        font-weight: 700;
+        padding: 7px 14px;
+        border-radius: 8px;
+    }}
 
-    QLabel {{
-        background: transparent;
+    QPushButton#softPassButton:hover {{
+        background-color: {c["accent_primary"]};
+        color: #FFFFFF;
+    }}
+
+    QPushButton#softDangerButton {{
+        background-color: {c["accent_danger_bg"]};
+        color: {c["accent_danger_text"]};
+        border: 1px solid rgba(239, 68, 68, 0.45);
+        font-weight: 700;
+        padding: 7px 14px;
+        border-radius: 8px;
+    }}
+
+    QPushButton#softDangerButton:hover {{
+        background-color: {c["accent_danger"]};
+        color: #FFFFFF;
+    }}
+
+    /* Filter Pills */
+    QPushButton#filterPill {{
+        background-color: {c["bg_card"]};
+        color: {c["text_secondary"]};
+        border: 1px solid {c["border_subtle"]};
+        border-radius: 16px;
+        padding: 5px 14px;
+        font-size: 12px;
+        font-weight: 600;
+    }}
+
+    QPushButton#filterPill:hover:!checked {{
+        background-color: {c["bg_card_hover"]};
         color: {c["text_primary"]};
+        border-color: {c["border_strong"]};
+    }}
+
+    QPushButton#filterPill:checked {{
+        background-color: {c["accent_primary"]};
+        color: #FFFFFF;
+        border: 1px solid {c["accent_primary"]};
+    }}
+
+    /* Status filter pills */
+    QPushButton#statusPill {{
+        background-color: {c["bg_elevated"]};
+        color: {c["text_secondary"]};
+        border: 1px solid {c["border_subtle"]};
+        border-radius: 8px;
+        padding: 4px 10px;
+        font-size: 11px;
+        font-weight: 700;
+    }}
+
+    QPushButton#statusPill:hover:!checked {{
+        background-color: {c["bg_card_hover"]};
+        color: {c["text_primary"]};
+    }}
+
+    QPushButton#statusPill:checked {{
+        background-color: {c["accent_secondary_soft"]};
+        color: {c["accent_secondary"]};
+        border: 1px solid {c["accent_secondary_border"]};
+    }}
+
+    /* Labels */
+    QLabel {{
+        color: {c["text_primary"]};
+        background-color: transparent;
     }}
 
     QLabel#textMuted {{
@@ -248,172 +316,184 @@ def build_stylesheet(colors: dict[str, str]) -> str:
         font-size: 12px;
     }}
 
-    QLabel#textSecondary, QLabel#pageSubtitle, QLabel#cardBody {{
+    QLabel#textSecondary {{
         color: {c["text_secondary"]};
     }}
 
+    QLabel#accentText {{
+        color: {c["accent_primary"]};
+        font-weight: 700;
+    }}
+
+    QLabel#warmAccentText {{
+        color: {c["accent_secondary"]};
+        font-weight: 700;
+    }}
+
     QLabel#pageTitle {{
-        font-size: 26px;
+        font-size: 24px;
         font-weight: 800;
+        color: {c["text_primary"]};
     }}
 
     QLabel#pageSubtitle {{
         font-size: 13px;
+        color: {c["text_secondary"]};
     }}
 
-    QLabel#heroTitle {{
-        font-size: 22px;
-        font-weight: 800;
-    }}
-
-    QLabel#cardTitle {{
-        font-size: 16px;
+    QLabel#featurePill {{
+        background-color: {c["accent_primary_soft"]};
+        color: {c["accent_primary"]};
+        border: 1px solid {c["accent_primary_border"]};
+        padding: 4px 11px;
+        border-radius: 12px;
+        font-size: 11px;
         font-weight: 700;
     }}
 
-    QLabel#cardBody {{
-        font-size: 12px;
-    }}
-
-    QLabel#glassIcon {{
-        background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
-            stop:0 {c["bg_card_hover"]}, stop:1 {c["bg_card_bottom"]});
-        border: 1px solid {c["border_strong"]};
-        border-radius: 14px;
-    }}
-
-    QLabel#vitalTitle {{
-        color: {c["text_muted"]};
-        font-size: 11px;
-        font-weight: 600;
-    }}
-
-    QLabel#pill {{
-        background-color: {c["bg_card_alt"]};
-        color: {c["text_primary"]};
-        border: 1px solid {c["border_subtle"]};
-        border-radius: 12px;
-        padding: 5px 12px;
-        font-size: 11px;
-        font-weight: 600;
-    }}
-
-    QLabel#identityPill {{
-        background-color: {c["bg_sunken"]};
-        color: {c["accent_info"]};
-        border: 1px solid {c["border_subtle"]};
-        border-radius: 10px;
+    QLabel#adminBadgeOk {{
+        background-color: {c["accent_success_bg"]};
+        color: {c["accent_success_text"]};
+        border: 1px solid {c["accent_primary_border"]};
         padding: 6px 12px;
+        border-radius: 8px;
         font-size: 12px;
-        font-weight: 600;
+        font-weight: 700;
     }}
 
-    QLabel#badgeSuccess, QLabel#badgeWarning, QLabel#badgeDanger {{
-        border-radius: 10px;
-        padding: 6px 14px;
+    QLabel#adminBadgeWarn {{
+        background-color: {c["accent_warning_bg"]};
+        color: {c["accent_warning_text"]};
+        border: 1px solid {c["accent_secondary_border"]};
+        padding: 6px 12px;
+        border-radius: 8px;
         font-size: 12px;
-        font-weight: 600;
+        font-weight: 700;
     }}
 
-    QLabel#badgeSuccess {{
-        background-color: {c["tint_success"]};
-        color: {c["accent_success"]};
-        border: 1px solid {c["rim_success"]};
+    QLabel#counterBadge {{
+        background-color: {c["bg_card_alt"]};
+        color: {c["accent_secondary"]};
+        border: 1px solid {c["border_subtle"]};
+        border-radius: 8px;
+        padding: 5px 12px;
+        font-size: 12px;
+        font-weight: 700;
     }}
 
-    QLabel#badgeWarning {{
-        background-color: {c["tint_warning"]};
-        color: {c["accent_warning"]};
-        border: 1px solid {c["rim_warning"]};
+    QLabel#counterBadgeOk {{
+        background-color: {c["accent_success_bg"]};
+        color: {c["accent_success_text"]};
+        border: 1px solid {c["accent_primary_border"]};
+        border-radius: 8px;
+        padding: 5px 12px;
+        font-size: 12px;
+        font-weight: 700;
     }}
 
-    QLabel#badgeDanger {{
-        background-color: {c["tint_danger"]};
-        color: {c["accent_danger"]};
-        border: 1px solid {c["rim_danger"]};
-    }}
-
-    QLabel#successText {{
-        color: {c["accent_success"]};
-    }}
-
-    QLabel#warningText {{
-        color: {c["accent_warning"]};
-    }}
-
-    QLabel#dangerText {{
-        color: {c["accent_danger"]};
-    }}
-
-    QLabel#infoText {{
-        color: {c["accent_info"]};
-    }}
-
-    /* ---------- Inputs ---------- */
-
+    /* Inputs */
     QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox {{
-        background-color: {c["bg_sunken"]};
+        background-color: {c["bg_input"]};
         color: {c["text_primary"]};
         border: 1px solid {c["border_subtle"]};
         border-radius: 8px;
-        padding: 6px 10px;
+        padding: 7px 12px;
+        font-size: 13px;
         selection-background-color: {c["accent_primary"]};
+        selection-color: #FFFFFF;
     }}
 
     QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus {{
-        border: 1px solid {c["border_glow"]};
+        border: 1px solid {c["accent_primary"]};
+    }}
+
+    QComboBox::drop-down {{
+        border: none;
+        padding-right: 8px;
     }}
 
     QComboBox QAbstractItemView {{
-        background-color: {c["bg_popup"]};
+        background-color: {c["bg_card"]};
+        color: {c["text_primary"]};
         border: 1px solid {c["border_strong"]};
-        selection-background-color: {c["accent_primary"]};
+        selection-background-color: {c["accent_primary_soft"]};
+        selection-color: {c["accent_primary"]};
     }}
 
-    QProgressBar {{
-        background-color: {c["bg_sunken"]};
+    /* Tables */
+    QTableWidget {{
+        background-color: {c["bg_elevated"]};
+        color: {c["text_primary"]};
         border: 1px solid {c["border_subtle"]};
         border-radius: 8px;
-        text-align: center;
-        color: {c["text_primary"]};
-        font-weight: 600;
-        min-height: 16px;
-    }}
-
-    QProgressBar::chunk {{
-        background: {accent};
-        border-radius: 7px;
-    }}
-
-    /* ---------- Tables, menus, tabs ---------- */
-
-    QTableWidget {{
-        background-color: {c["bg_sunken"]};
-        alternate-background-color: {c["bg_card"]};
-        border: 1px solid {c["border_subtle"]};
-        border-radius: 10px;
-        gridline-color: {c["border_subtle"]};
+        gridline-color: {c["table_grid"]};
         font-size: 12px;
+        selection-background-color: {c["accent_primary_soft"]};
+        selection-color: {c["text_primary"]};
+    }}
+
+    QTableWidget::item {{
+        padding: 6px 8px;
     }}
 
     QHeaderView::section {{
         background-color: {c["bg_card_alt"]};
         color: {c["text_secondary"]};
-        font-weight: 600;
-        padding: 6px;
+        font-weight: 700;
+        padding: 7px 8px;
         border: none;
+        border-bottom: 1px solid {c["border_subtle"]};
     }}
 
-    QTableCornerButton::section {{
-        background-color: {c["bg_card_alt"]};
-        border: none;
-    }}
-
-    QMenu {{
-        background-color: {c["bg_popup"]};
-        border: 1px solid {c["border_strong"]};
+    /* Tabs */
+    QTabWidget::pane {{
+        border: 1px solid {c["border_subtle"]};
+        background-color: {c["bg_card"]};
         border-radius: 10px;
-        padding: 6px;
+    }}
+
+    QTabBar::tab {{
+        background-color: {c["bg_elevated"]};
+        color: {c["text_secondary"]};
+        padding: 9px 16px;
+        font-size: 12px;
+        font-weight: 700;
+        border-top-left-radius: 8px;
+        border-top-right-radius: 8px;
+        margin-right: 4px;
+        border: 1px solid transparent;
+    }}
+
+    QTabBar::tab:selected {{
+        background-color: {c["bg_card"]};
+        color: {c["accent_primary"]};
+        border: 1px solid {c["border_subtle"]};
+        border-bottom: none;
+    }}
+
+    QTabBar::tab:hover:!selected {{
+        background-color: {c["bg_card_alt"]};
+        color: {c["text_primary"]};
+    }}
+
+    QTabBar QToolButton {{
+        background-color: {c["bg_card_alt"]};
+        color: {c["text_primary"]};
+        border: 1px solid {c["border_subtle"]};
+        border-radius: 4px;
+    }}
+
+    QTabBar QToolButton:hover {{
+        background-color: {c["bg_card_hover"]};
+    }}
+
+    /* Menus */
+    QMenu {{
+        background-color: {c["bg_card"]};
+        color: {c["text_primary"]};
+        border: 1px solid {c["border_strong"]};
+        border-radius: 8px;
+        padding: 4px;
     }}
 
     QMenu::item {{
@@ -422,128 +502,142 @@ def build_stylesheet(colors: dict[str, str]) -> str:
     }}
 
     QMenu::item:selected {{
-        background-color: {c["bg_card_hover"]};
+        background-color: {c["accent_primary_soft"]};
+        color: {c["accent_primary"]};
     }}
 
-    QTabWidget::pane {{
-        background: {glass};
+    /* Progress Bar */
+    QProgressBar {{
+        background-color: {c["bg_card_alt"]};
         border: 1px solid {c["border_subtle"]};
-        border-radius: 14px;
-    }}
-
-    QTabBar::tab {{
-        background: transparent;
-        color: {c["text_secondary"]};
-        padding: 9px 16px;
-        margin-right: 4px;
-        border-radius: 10px;
-        font-weight: 600;
-    }}
-
-    QTabBar::tab:selected {{
-        background: {c["bg_card_hover"]};
+        border-radius: 7px;
+        text-align: center;
         color: {c["text_primary"]};
-        border: 1px solid {c["border_subtle"]};
+        font-weight: 700;
+        font-size: 11px;
+        min-height: 16px;
     }}
 
-    QTabBar::tab:hover:!selected {{
-        background: {c["bg_card_alt"]};
+    QProgressBar::chunk {{
+        background-color: {c["accent_primary"]};
+        border-radius: 6px;
     }}
 
-    /* ---------- Scrolling ---------- */
-
-    QScrollArea, QScrollArea > QWidget > QWidget {{
+    /* Scroll Areas & Bars */
+    QScrollArea {{
         border: none;
-        background: transparent;
+        background-color: transparent;
     }}
 
     QScrollBar:vertical {{
         background: transparent;
-        width: 10px;
+        width: 8px;
         margin: 2px;
     }}
 
     QScrollBar::handle:vertical {{
         background: {c["border_strong"]};
         min-height: 28px;
-        border-radius: 3px;
+        border-radius: 4px;
     }}
 
     QScrollBar::handle:vertical:hover {{
         background: {c["text_muted"]};
     }}
 
-    QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical,
-    QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
+    QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
         height: 0px;
-        background: transparent;
     }}
 
+    QScrollBar:horizontal {{
+        background: transparent;
+        height: 8px;
+        margin: 2px;
+    }}
+
+    QScrollBar::handle:horizontal {{
+        background: {c["border_strong"]};
+        min-width: 28px;
+        border-radius: 4px;
+    }}
+
+    QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{
+        width: 0px;
+    }}
+
+    /* Tooltips */
     QToolTip {{
-        background-color: {c["bg_popup"]};
+        background-color: {c["bg_card"]};
         color: {c["text_primary"]};
         border: 1px solid {c["border_strong"]};
         border-radius: 8px;
-        padding: 6px 10px;
+        padding: 7px 11px;
         font-size: 12px;
+    }}
+
+    /* Checkboxes, GroupBox, Log Text Viewer */
+    QCheckBox {{
+        spacing: 8px;
+        color: {c["text_primary"]};
+        font-size: 13px;
+    }}
+
+    QCheckBox::indicator {{
+        width: 17px;
+        height: 17px;
+        border-radius: 5px;
+        border: 1px solid {c["border_strong"]};
+        background-color: {c["bg_input"]};
+    }}
+
+    QCheckBox::indicator:checked {{
+        background-color: {c["accent_primary"]};
+        border: 1px solid {c["accent_primary"]};
+    }}
+
+    QCheckBox::indicator:hover {{
+        border: 1px solid {c["accent_primary"]};
+    }}
+
+    QGroupBox {{
+        border: 1px solid {c["border_subtle"]};
+        border-radius: 10px;
+        margin-top: 10px;
+        padding-top: 12px;
+        font-weight: 700;
+        color: {c["text_primary"]};
+        background-color: {c["bg_elevated"]};
+    }}
+
+    QGroupBox::title {{
+        subcontrol-origin: margin;
+        subcontrol-position: top left;
+        left: 12px;
+        padding: 0 6px;
+        color: {c["accent_secondary"]};
+        font-size: 12px;
+    }}
+
+    QPlainTextEdit, QTextEdit {{
+        background-color: {c["bg_elevated"]};
+        color: {c["text_primary"]};
+        border: 1px solid {c["border_subtle"]};
+        border-radius: 8px;
+        padding: 8px;
+        font-family: 'Consolas', 'Cascadia Mono', monospace;
+        font-size: 11px;
+    }}
+
+    /* MessageBox */
+    QMessageBox {{
+        background-color: {c["bg_card"]};
+        color: {c["text_primary"]};
     }}
     """
 
 
-class GlassBackdrop(QWidget):
-    """Paints the aurora gradient that the translucent glass cards sit on."""
-
-    def paintEvent(self, event) -> None:
-        colors = ThemeManager.get_colors()
-        w, h = self.width(), self.height()
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-
-        base = QLinearGradient(0, 0, w, h)
-        base.setColorAt(0.0, QColor(colors["bg_main"]))
-        base.setColorAt(1.0, QColor(colors["bg_main_end"]))
-        painter.fillRect(self.rect(), base)
-
-        alpha = float(colors["glow_alpha"])
-        span = max(w, h)
-        glows = [
-            (colors["glow_1"], QPointF(w * 0.12, h * 0.05), span * 0.55, alpha),
-            (colors["glow_2"], QPointF(w * 0.95, h * 0.35), span * 0.50, alpha * 0.8),
-            (colors["glow_3"], QPointF(w * 0.40, h * 1.05), span * 0.55, alpha * 0.6),
-        ]
-        painter.setPen(Qt.PenStyle.NoPen)
-        for hex_color, center, radius, strength in glows:
-            glow = QRadialGradient(center, radius)
-            inner = QColor(hex_color)
-            inner.setAlphaF(strength)
-            outer = QColor(hex_color)
-            outer.setAlphaF(0.0)
-            glow.setColorAt(0.0, inner)
-            glow.setColorAt(1.0, outer)
-            painter.setBrush(glow)
-            painter.drawRect(self.rect())
-
-
-def apply_window_chrome(widget: QWidget, dark: bool) -> None:
-    """Match the native Windows 11 title bar to the active theme (no-op elsewhere)."""
-    if sys.platform != "win32":
-        return
-    try:
-        import ctypes
-
-        hwnd = int(widget.winId())
-        value = ctypes.c_int(1 if dark else 0)
-        # DWMWA_USE_IMMERSIVE_DARK_MODE
-        ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(value), ctypes.sizeof(value))
-        # DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND
-        corner = ctypes.c_int(2)
-        ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(corner), ctypes.sizeof(corner))
-    except (AttributeError, OSError):
-        pass
-
-
 class ThemeManager:
-    """Manages active theme application and persistence."""
+    """Manages active theme application across the app."""
 
     _current_theme: str = "dark"
 
@@ -552,16 +646,18 @@ class ThemeManager:
         return cls._current_theme
 
     @classmethod
+    def is_dark(cls) -> bool:
+        return cls._current_theme == "dark"
+
+    @classmethod
     def get_colors(cls) -> dict[str, str]:
         return COLORS_DARK if cls._current_theme == "dark" else COLORS_LIGHT
 
     @classmethod
     def apply_theme(cls, app: QApplication, theme_name: str = "dark") -> None:
+        if theme_name not in ("dark", "light"):
+            theme_name = "dark"
         cls._current_theme = theme_name
         colors = cls.get_colors()
         qss = build_stylesheet(colors)
         app.setStyleSheet(qss)
-        for window in app.topLevelWidgets():
-            if window.isWindow() and window.isVisible():
-                apply_window_chrome(window, theme_name == "dark")
-            window.update()

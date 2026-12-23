@@ -123,12 +123,16 @@ class ClaimsMatcher:
         sig_claimed = {t for t in claimed_tokens if t not in generic and len(t) > 1}
 
         if sig_claimed:
-            # All significant tokens in claim must exist in actual
-            is_match = sig_claimed.issubset(actual_tokens) or any(
-                any(t in act or act in t for act in actual_tokens) for t in sig_claimed
-            )
+            # Every significant token in claim must match an actual token (exact or clean containment for SKU like i712700h)
+            def _tok_matches(tok: str) -> bool:
+                return any(
+                    tok == act or (len(tok) >= 4 and (tok in act or act in tok))
+                    for act in actual_tokens
+                )
+            is_match = all(_tok_matches(t) for t in sig_claimed)
         else:
-            is_match = self._clean_str(claimed_cpu) in self._clean_str(actual_name)
+            c_clean = self._clean_str(claimed_cpu)
+            is_match = bool(c_clean) and c_clean in self._clean_str(actual_name)
 
         if is_match:
             details = "CPU model matches seller's advertised specification."
@@ -197,13 +201,15 @@ class ClaimsMatcher:
                 type_val = r.readings.get("media_type")
                 if type_val and type_val.value:
                     detected_types.add(str(type_val.value).upper())
-                # Also check interface or model name for SSD/HDD
+                # Also check interface or model name for SSD/HDD/NVMe
                 model_val = r.readings.get("disk_model")
                 if model_val and model_val.value:
                     m_str = str(model_val.value).upper()
-                    if "SSD" in m_str or "WDS" in m_str or "EVO" in m_str:
+                    if "NVME" in m_str or "PCIE" in m_str or "M.2" in m_str:
+                        detected_types.update(["NVME", "SSD"])
+                    elif "SSD" in m_str or "WDS" in m_str or "EVO" in m_str or "SOLID STATE" in m_str:
                         detected_types.add("SSD")
-                    elif "MQ" in m_str or "HDD" in m_str:
+                    elif "MQ" in m_str or "HDD" in m_str or "BARRACUDA" in m_str:
                         detected_types.add("HDD")
 
         claimed_str = []
@@ -254,8 +260,11 @@ class ClaimsMatcher:
 
         actual_str = ", ".join(actual_gpus) if actual_gpus else "Not Detected"
         clean_claimed = self._clean_str(claimed_gpu)
-
-        is_match = any(clean_claimed in self._clean_str(g) or self._clean_str(g) in clean_claimed for g in actual_gpus)
+        is_match = bool(clean_claimed) and any(
+            bool(self._clean_str(g))
+            and (clean_claimed in self._clean_str(g) or self._clean_str(g) in clean_claimed)
+            for g in actual_gpus
+        )
         if is_match:
             details = "GPU model matches advertised specification."
         else:
@@ -309,7 +318,25 @@ class ClaimsMatcher:
 
         clean_c = self._clean_str(claimed_res)
         clean_a = self._clean_str(actual_res)
-        is_match = clean_c in clean_a or clean_a in clean_c
+        res_aliases = {
+            "fullhd": "1920x1080",
+            "fhd": "1920x1080",
+            "1080p": "1920x1080",
+            "qhd": "2560x1440",
+            "2k": "2560x1440",
+            "1440p": "2560x1440",
+            "4k": "3840x2160",
+            "uhd": "3840x2160",
+            "2160p": "3840x2160",
+            "hd": "1366x768",
+            "720p": "1280x720",
+        }
+        canonical_c = res_aliases.get(clean_c, clean_c)
+        canonical_a = res_aliases.get(clean_a, clean_a)
+        is_match = bool(canonical_c) and bool(canonical_a) and (
+            canonical_c in canonical_a or canonical_a in canonical_c
+            or (clean_c == "hd" and "1280x720" in canonical_a)
+        )
 
         if is_match:
             details = "Screen resolution matches advertisement."

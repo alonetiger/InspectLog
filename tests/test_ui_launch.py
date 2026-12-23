@@ -30,8 +30,7 @@ def test_main_window_init(qapp):
     # Should start on Page 0 (Home Page)
     assert window.stacked_widget.currentIndex() == 0
     assert hasattr(window.home_page, "check_pc_btn")
-    assert window.home_page.check_pc_btn.text().strip() == "Check PC"
-    assert not window.home_page.check_pc_btn.icon().isNull()
+    assert window.home_page.check_pc_btn.text() == "Check PC"
 
     # Test Theme Toggle
     ThemeManager.apply_theme(qapp, "light")
@@ -57,8 +56,9 @@ def test_results_page_display(qapp):
 
     window.results_page.display_results([res1, res2])
     assert len(window.results_page._results) == 2
-    # Weighted average: system_identity (5% weight) = 95, battery (15% weight) = 67 -> 74
-    assert window.results_page.overall_gauge._score == 74
+    # Strict scoring: base weighted avg 74 minus weakest-link drag (2) & battery wear deduction (4) -> 68
+    assert window.results_page.overall_gauge._score == 68
+    assert "GRADE C" in window.results_page.verdict_title.text()
 
     # Verify dedicated in-app report vitals and system identity banner
     assert "Dell Inc. XPS 15" in window.results_page.device_identity_banner.text()

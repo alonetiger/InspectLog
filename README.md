@@ -12,7 +12,7 @@
   </a>
   &nbsp;&nbsp;
   <a href="https://github.com/alonetiger/InspectLog/releases">
-    <img src="https://img.shields.io/badge/📦%20ALL%20RELEASES-v1.0.0-2563EB?style=for-the-badge&logo=github&logoColor=white" height="46" alt="All Releases" />
+    <img src="https://img.shields.io/badge/ALL%20RELEASES-v1.1.0-059669?style=for-the-badge&logo=github&logoColor=white" height="46" alt="All Releases" />
   </a>
 </p>
 
@@ -23,10 +23,10 @@
 <br>
 
 [![Platform: Windows 10 / 11](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078D4?logo=windows)](https://microsoft.com/windows)
-[![Release: v1.0.0](https://img.shields.io/badge/Release-v1.0.0-success?logo=github)](https://github.com/alonetiger/InspectLog/releases/tag/v1.0.0)
+[![Release: v1.1.0](https://img.shields.io/badge/Release-v1.1.0-success?logo=github)](https://github.com/alonetiger/InspectLog/releases/tag/v1.1.0)
 [![Python: 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python)](https://python.org)
 [![GUI: PySide6 (Qt6)](https://img.shields.io/badge/GUI-PySide6%20%28Qt6%29-41CD52?logo=qt)](https://qt.io)
-[![Test Suite: 68 Passing](https://img.shields.io/badge/Tests-68%20Passed-brightgreen?logo=pytest)](https://pytest.org)
+[![Test Suite: 80 Passing](https://img.shields.io/badge/Tests-80%20Passed-brightgreen?logo=pytest)](https://pytest.org)
 [![Admin: Required](https://img.shields.io/badge/UAC-Administrator-critical)](https://learn.microsoft.com/en-us/windows/security/application-security/application-control/user-account-control/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -40,7 +40,7 @@ You do **not** need Python or any development tools to use Inspect Log. Anyone c
 
 | Download Link | Description | Size | Platform |
 | :--- | :--- | :--- | :--- |
-| [**⬇️ Download InspectLog.exe**](https://github.com/alonetiger/InspectLog/releases/latest/download/InspectLog.exe) | Single Portable Windows Executable (Official Release) | 75.6 MB | Windows 10 / 11 (64-bit) |
+| [**⬇️ Download InspectLog.exe**](https://github.com/alonetiger/InspectLog/releases/latest/download/InspectLog.exe) | Single Portable Windows Executable (Official Release v1.1.0) | 75.75 MB | Windows 10 / 11 (64-bit) |
 | [**📦 GitHub Releases Page**](https://github.com/alonetiger/InspectLog/releases) | View all release notes, assets, and SHA-256 checksums | — | — |
 
 ### How to Run:
@@ -228,14 +228,6 @@ Upon completion, the standalone executable will be located at:
 ```
 dist/InspectLog.exe
 ```
-
----
-
-## 🎨 Theme & Icons
-
-Inspect Log uses the **Glass Transparent** theme: frosted translucent cards over an aurora gradient, in dark and light variants (toggle with the **Theme** button on the home screen).
-
-Icons by [srip](https://www.flaticon.com/authors/srip) from [Flaticon](https://www.flaticon.com/), used under the Flaticon free license with attribution. See [`hardwareverify/ui/assets/icons/ATTRIBUTION.md`](hardwareverify/ui/assets/icons/ATTRIBUTION.md) for the full list.
 
 ---
 

@@ -1,10 +1,10 @@
-"""Interactive Mouse and Touchpad diagnostic widget."""
+"""Interactive Mouse and Touchpad diagnostic widget (zero-blue, theme-aware)."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from PySide6.QtCore import QPoint, QRectF, Qt
+from PySide6.QtCore import QPoint, QRectF, Qt, QTimer
 from PySide6.QtGui import (
     QColor,
     QFont,
@@ -15,7 +15,6 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QFrame,
-    QGridLayout,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -24,6 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from hardwareverify.infra.logging import get_logger
+from hardwareverify.ui.theme import ThemeManager
 
 logger = get_logger("mouse_test_widget")
 
@@ -40,39 +40,35 @@ class MouseGraphicWidget(QWidget):
         self.middle_pressed = False
 
     def paintEvent(self, event) -> None:
+        c = ThemeManager.get_colors()
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
-        # Mouse body outline
         body_rect = QRectF(10, 10, 120, 180)
-        painter.setPen(QPen(QColor(51, 65, 85), 2))
-        painter.setBrush(QColor(15, 23, 42))
+        painter.setPen(QPen(QColor(c["border_strong"]), 2))
+        painter.setBrush(QColor(c["bg_elevated"]))
         painter.drawRoundedRect(body_rect, 60, 60)
 
-        # Left button top area
-        left_color = QColor(16, 185, 129) if self.left_pressed else QColor(30, 41, 59)
+        left_color = QColor(c["accent_primary"]) if self.left_pressed else QColor(c["bg_card_alt"])
         painter.setBrush(left_color)
         painter.drawRoundedRect(QRectF(15, 15, 50, 60), 20, 20)
 
-        # Right button top area
-        right_color = QColor(16, 185, 129) if self.right_pressed else QColor(30, 41, 59)
+        right_color = QColor(c["accent_primary"]) if self.right_pressed else QColor(c["bg_card_alt"])
         painter.setBrush(right_color)
         painter.drawRoundedRect(QRectF(75, 15, 50, 60), 20, 20)
 
-        # Middle scroll wheel
-        mid_color = QColor(56, 189, 248) if self.middle_pressed else QColor(71, 85, 105)
+        mid_color = QColor(c["accent_secondary"]) if self.middle_pressed else QColor(c["border_strong"])
         painter.setBrush(mid_color)
         painter.drawRoundedRect(QRectF(60, 25, 20, 40), 10, 10)
 
-        # Labels
         painter.setFont(QFont("Segoe UI", 8, QFont.Weight.Bold))
-        painter.setPen(QColor(255, 255, 255) if self.left_pressed else QColor(148, 163, 184))
+        painter.setPen(QColor("#FFFFFF") if self.left_pressed else QColor(c["text_secondary"]))
         painter.drawText(QRectF(15, 30, 50, 30), Qt.AlignmentFlag.AlignCenter, "L")
 
-        painter.setPen(QColor(255, 255, 255) if self.right_pressed else QColor(148, 163, 184))
+        painter.setPen(QColor("#FFFFFF") if self.right_pressed else QColor(c["text_secondary"]))
         painter.drawText(QRectF(75, 30, 50, 30), Qt.AlignmentFlag.AlignCenter, "R")
 
-        painter.setPen(QColor(255, 255, 255) if self.middle_pressed else QColor(203, 213, 225))
+        painter.setPen(QColor("#111110") if self.middle_pressed else QColor(c["text_primary"]))
         painter.drawText(QRectF(60, 32, 20, 25), Qt.AlignmentFlag.AlignCenter, "M")
 
         painter.end()
@@ -87,24 +83,36 @@ class MouseCanvas(QFrame):
         self.setFrameShape(QFrame.Shape.StyledPanel)
         self.setMinimumSize(450, 240)
         self.setMouseTracking(True)
-        self.setStyleSheet("""
-            QFrame {
-                background-color: #0F172A;
-                border: 2px dashed #334155;
-                border-radius: 8px;
-            }
-        """)
+        self._apply_canvas_style()
 
         self.paths: list[list[QPoint]] = []
         self.current_path: list[QPoint] = []
 
-        # Counts
         self.left_clicks = 0
         self.right_clicks = 0
         self.middle_clicks = 0
         self.double_clicks = 0
         self.scroll_up_count = 0
         self.scroll_down_count = 0
+
+        self._wheel_reset_timer = QTimer(self)
+        self._wheel_reset_timer.setSingleShot(True)
+        self._wheel_reset_timer.setInterval(250)
+        self._wheel_reset_timer.timeout.connect(self._reset_middle_pulse)
+
+    def _apply_canvas_style(self) -> None:
+        c = ThemeManager.get_colors()
+        self.setStyleSheet(f"""
+            QFrame {{
+                background-color: {c["canvas_bg"]};
+                border: 2px dashed {c["border_strong"]};
+                border-radius: 10px;
+            }}
+        """)
+
+    def _reset_middle_pulse(self) -> None:
+        self.graphic.middle_pressed = False
+        self.graphic.update()
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
@@ -155,6 +163,7 @@ class MouseCanvas(QFrame):
             self.scroll_down_count += 1
         self.graphic.middle_pressed = True
         self.graphic.update()
+        self._wheel_reset_timer.start()
         self.update()
         event.accept()
 
@@ -165,21 +174,20 @@ class MouseCanvas(QFrame):
 
     def paintEvent(self, event) -> None:
         super().paintEvent(event)
+        c = ThemeManager.get_colors()
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
-        # Draw paths
-        pen = QPen(QColor(56, 189, 248), 3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+        pen = QPen(QColor(c["accent_primary"]), 3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
         painter.setPen(pen)
 
         for path in self.paths:
             for i in range(len(path) - 1):
                 painter.drawLine(path[i], path[i + 1])
 
-        # If canvas is empty, draw guidance watermark
         if not self.paths:
             painter.setFont(QFont("Segoe UI", 11, QFont.Weight.DemiBold))
-            painter.setPen(QColor(71, 85, 105))
+            painter.setPen(QColor(c["text_muted"]))
             painter.drawText(
                 self.rect(),
                 Qt.AlignmentFlag.AlignCenter,
@@ -200,7 +208,7 @@ class MouseTestWidget(QWidget):
 
         header_row = QHBoxLayout()
         lbl_title = QLabel("Mouse & Touchpad Diagnostic")
-        lbl_title.setStyleSheet("font-size: 16px; font-weight: 700; color: #E2E8F0;")
+        lbl_title.setStyleSheet("font-size: 16px; font-weight: 700;")
         header_row.addWidget(lbl_title)
         header_row.addStretch()
         layout.addLayout(header_row)
@@ -209,103 +217,66 @@ class MouseTestWidget(QWidget):
             "Test Left, Right, and Middle clicks, double-click responsiveness, scroll wheel, "
             "and drag the cursor across the canvas to verify touchpad tracking linearity."
         )
-        desc.setStyleSheet("color: #94A3B8; font-size: 13px;")
+        desc.setObjectName("textSecondary")
         desc.setWordWrap(True)
         layout.addWidget(desc)
 
-        # Main work area: Graphic + Canvas
         work_area = QHBoxLayout()
         self.graphic = MouseGraphicWidget(self)
         work_area.addWidget(self.graphic, alignment=Qt.AlignmentFlag.AlignTop)
 
         self.canvas = MouseCanvas(self.graphic, self)
         work_area.addWidget(self.canvas, 1)
-
         layout.addLayout(work_area)
 
-        # Stats badges row
         stats_frame = QFrame()
-        stats_frame.setStyleSheet("""
-            QFrame {
-                background-color: #1E293B;
-                border-radius: 8px;
-                padding: 10px;
-            }
-            QLabel {
-                font-family: 'Segoe UI', system-ui;
-                font-size: 12px;
-                color: #CBD5E1;
-            }
-            b { color: #38BDF8; }
-        """)
+        stats_frame.setObjectName("vitalBadge")
         stats_layout = QHBoxLayout(stats_frame)
+        stats_layout.setContentsMargins(14, 10, 14, 10)
         stats_layout.setSpacing(20)
 
-        self.lbl_l_clicks = QLabel("Left: <b>0</b>")
-        self.lbl_r_clicks = QLabel("Right: <b>0</b>")
-        self.lbl_m_clicks = QLabel("Middle: <b>0</b>")
-        self.lbl_dbl_clicks = QLabel("Double: <b>0</b>")
-        self.lbl_scroll = QLabel("Scroll: <b>0</b>")
+        self.lbl_l_clicks = QLabel("Left: 0")
+        self.lbl_r_clicks = QLabel("Right: 0")
+        self.lbl_m_clicks = QLabel("Middle: 0")
+        self.lbl_dbl_clicks = QLabel("Double: 0")
+        self.lbl_scroll = QLabel("Scroll: 0")
 
-        stats_layout.addWidget(self.lbl_l_clicks)
-        stats_layout.addWidget(self.lbl_r_clicks)
-        stats_layout.addWidget(self.lbl_m_clicks)
-        stats_layout.addWidget(self.lbl_dbl_clicks)
-        stats_layout.addWidget(self.lbl_scroll)
+        for lbl in (self.lbl_l_clicks, self.lbl_r_clicks, self.lbl_m_clicks, self.lbl_dbl_clicks, self.lbl_scroll):
+            stats_layout.addWidget(lbl)
         stats_layout.addStretch()
 
         self.btn_clear = QPushButton("Clear Canvas")
-        self.btn_clear.setStyleSheet("""
-            QPushButton {
-                background-color: #334155;
-                color: #E2E8F0;
-                font-weight: 600;
-                padding: 4px 12px;
-                border-radius: 6px;
-                border: none;
-            }
-            QPushButton:hover { background-color: #475569; }
-        """)
+        self.btn_clear.setObjectName("secondaryButton")
         self.btn_clear.clicked.connect(self.canvas.clear_canvas)
         stats_layout.addWidget(self.btn_clear)
-
         layout.addWidget(stats_frame)
 
-        # Update stats timer or repaint hook
-        self.canvas.mousePressEvent = self._wrap_canvas_press(self.canvas.mousePressEvent)
-        self.canvas.wheelEvent = self._wrap_canvas_wheel(self.canvas.wheelEvent)
+        self.canvas.mousePressEvent = self._wrap_event(self.canvas.mousePressEvent)
+        self.canvas.mouseDoubleClickEvent = self._wrap_event(self.canvas.mouseDoubleClickEvent)
+        self.canvas.wheelEvent = self._wrap_event(self.canvas.wheelEvent)
 
-    def _wrap_canvas_press(self, orig_func):
-        def wrapper(event):
-            orig_func(event)
-            self._update_stats()
-        return wrapper
-
-    def _wrap_canvas_wheel(self, orig_func):
+    def _wrap_event(self, orig_func):
         def wrapper(event):
             orig_func(event)
             self._update_stats()
         return wrapper
 
     def _update_stats(self) -> None:
-        self.lbl_l_clicks.setText(f"Left: <b>{self.canvas.left_clicks}</b>")
-        self.lbl_r_clicks.setText(f"Right: <b>{self.canvas.right_clicks}</b>")
-        self.lbl_m_clicks.setText(f"Middle: <b>{self.canvas.middle_clicks}</b>")
-        self.lbl_dbl_clicks.setText(f"Double: <b>{self.canvas.double_clicks}</b>")
+        accent = ThemeManager.get_colors()["accent_primary"]
+        self.lbl_l_clicks.setText(f"Left: <b style='color:{accent};'>{self.canvas.left_clicks}</b>")
+        self.lbl_r_clicks.setText(f"Right: <b style='color:{accent};'>{self.canvas.right_clicks}</b>")
+        self.lbl_m_clicks.setText(f"Middle: <b style='color:{accent};'>{self.canvas.middle_clicks}</b>")
+        self.lbl_dbl_clicks.setText(f"Double: <b style='color:{accent};'>{self.canvas.double_clicks}</b>")
         total_scroll = self.canvas.scroll_up_count + self.canvas.scroll_down_count
-        self.lbl_scroll.setText(f"Scroll: <b>{total_scroll}</b>")
+        self.lbl_scroll.setText(f"Scroll: <b style='color:{accent};'>{total_scroll}</b>")
 
     def get_test_summary(self) -> dict[str, Any]:
-        """Return verification outcome for report generation."""
         has_left = self.canvas.left_clicks > 0
         has_right = self.canvas.right_clicks > 0
-        has_scroll = (self.canvas.scroll_up_count + self.canvas.scroll_down_count) > 0
-        passed = has_left and has_right
-
         return {
             "left_clicks": self.canvas.left_clicks,
             "right_clicks": self.canvas.right_clicks,
             "middle_clicks": self.canvas.middle_clicks,
             "scroll_events": self.canvas.scroll_up_count + self.canvas.scroll_down_count,
-            "passed": passed,
+            "passed": has_left and has_right,
         }

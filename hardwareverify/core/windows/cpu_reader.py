@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 import time
 from typing import Any
 
@@ -35,12 +36,21 @@ class CPUReader:
             icon="⚡",
         )
 
-        # 1. py-cpuinfo query
+        # 1. py-cpuinfo query (safe in-process read when frozen so InspectLog.exe never spawns a second GUI window)
         cinfo: dict[str, Any] = {}
         try:
-            cinfo = cpuinfo.get_cpu_info()
+            if getattr(sys, "frozen", False):
+                from cpuinfo import cpuinfo as _ci
+                cinfo = _ci._get_cpu_info_from_registry() or {}
+                if not cinfo.get("brand_raw"):
+                    import winreg
+                    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as k:
+                        brand, _ = winreg.QueryValueEx(k, "ProcessorNameString")
+                        cinfo = {"brand_raw": str(brand).strip()}
+            else:
+                cinfo = cpuinfo.get_cpu_info()
         except Exception as e:
-            logger.warning("cpuinfo failed: %s", e)
+            logger.debug("cpuinfo failed: %s", e)
 
         # 2. psutil core counts & frequencies
         ps_phys_cores = psutil.cpu_count(logical=False) or 1

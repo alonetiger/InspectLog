@@ -195,19 +195,19 @@ class KeyboardCanvas(QWidget):
                 kw = k.width * unit_width
                 rect = QRectF(x, y, kw, row_height)
 
-                # Determine key color state
+                # Determine key color state (zero blue: amber when held, emerald when verified, warm carbon idle)
                 if k.qt_key in self.pressed_keys:
-                    bg_color = QColor(56, 189, 248)    # Active pressed: Cyan
-                    text_color = QColor(15, 23, 42)
-                    border_color = QColor(186, 230, 253)
+                    bg_color = QColor(245, 158, 11)    # Active pressed: Amber
+                    text_color = QColor(18, 18, 16)
+                    border_color = QColor(253, 230, 138)
                 elif k.qt_key in self.verified_keys:
                     bg_color = QColor(16, 185, 129)    # Verified: Emerald Green
                     text_color = QColor(255, 255, 255)
                     border_color = QColor(52, 211, 153)
                 else:
-                    bg_color = QColor(30, 41, 59)      # Unverified: Slate Dark
-                    text_color = QColor(148, 163, 184)
-                    border_color = QColor(51, 65, 85)
+                    bg_color = QColor(34, 34, 31)      # Unverified: Warm Carbon
+                    text_color = QColor(168, 162, 158)
+                    border_color = QColor(58, 58, 52)
 
                 painter.setPen(QPen(border_color, 1))
                 painter.setBrush(bg_color)
@@ -235,61 +235,51 @@ class KeyboardTestWidget(QWidget):
         # Header info
         header_row = QHBoxLayout()
         self.lbl_title = QLabel("Keyboard Functionality Test")
-        self.lbl_title.setStyleSheet("font-size: 16px; font-weight: 700; color: #E2E8F0;")
+        self.lbl_title.setStyleSheet("font-size: 16px; font-weight: 700;")
         header_row.addWidget(self.lbl_title)
 
         header_row.addStretch()
 
-        self.lbl_counter = QLabel("0 / 64 Keys Verified (0%)")
-        self.lbl_counter.setStyleSheet("""
-            background-color: #1E293B;
-            color: #38BDF8;
-            font-size: 13px;
-            font-weight: 600;
-            padding: 6px 14px;
-            border-radius: 8px;
-            border: 1px solid #334155;
-        """)
+        self.lbl_counter = QLabel(f"0 / {self.total_keys_hint()} Keys Verified (0%)")
+        self.lbl_counter.setObjectName("counterBadge")
         header_row.addWidget(self.lbl_counter)
         layout.addLayout(header_row)
 
         desc = QLabel(
-            "Press each physical key on your keyboard. Keys will light up cyan while held, "
-            "and turn permanently green once registered. Verify that every key registers without sticking."
+            "Press each physical key on your keyboard. Keys light up amber while held, "
+            "and turn emerald green once registered. Verify that every key registers without sticking."
         )
-        desc.setStyleSheet("color: #94A3B8; font-size: 13px;")
+        desc.setObjectName("textSecondary")
         desc.setWordWrap(True)
         layout.addWidget(desc)
 
         # Canvas
         self.canvas = KeyboardCanvas(self)
+        self.lbl_counter.setText(f"0 / {self.canvas.total_unique_keys} Keys Verified (0%)")
         self.canvas.key_verified.connect(self._on_key_verified)
         layout.addWidget(self.canvas)
 
         # Controls row
         ctrl_row = QHBoxLayout()
         self.btn_reset = QPushButton("Reset Test")
-        self.btn_reset.setStyleSheet("""
-            QPushButton {
-                background-color: #334155;
-                color: #E2E8F0;
-                font-weight: 600;
-                padding: 6px 16px;
-                border-radius: 6px;
-                border: none;
-            }
-            QPushButton:hover { background-color: #475569; }
-        """)
+        self.btn_reset.setObjectName("secondaryButton")
         self.btn_reset.clicked.connect(self.canvas.reset_test)
         ctrl_row.addWidget(self.btn_reset)
 
         ctrl_row.addStretch()
 
         self.lbl_verdict = QLabel("Status: Testing...")
-        self.lbl_verdict.setStyleSheet("color: #94A3B8; font-size: 12px; font-weight: 600;")
+        self.lbl_verdict.setObjectName("textSecondary")
         ctrl_row.addWidget(self.lbl_verdict)
 
         layout.addLayout(ctrl_row)
+
+    def total_keys_hint(self) -> int:
+        keys: set[int] = set()
+        for row in KEY_ROWS:
+            for k in row:
+                keys.add(k.qt_key)
+        return len(keys)
 
     def _on_key_verified(self, count: int, total: int) -> None:
         pct = int((count / total) * 100) if total > 0 else 0
@@ -297,18 +287,19 @@ class KeyboardTestWidget(QWidget):
 
         if pct >= 80:
             self.lbl_verdict.setText("Status: ✓ Main Layout Verified")
-            self.lbl_verdict.setStyleSheet("color: #10B981; font-size: 12px; font-weight: 600;")
-            self.lbl_counter.setStyleSheet("""
-                background-color: #064E3B;
-                color: #34D399;
-                font-size: 13px;
-                font-weight: 600;
-                padding: 6px 14px;
-                border-radius: 8px;
-            """)
+            self.lbl_verdict.setStyleSheet("color: #10B981; font-size: 12px; font-weight: 700;")
+            self.lbl_counter.setObjectName("counterBadgeOk")
+            self.lbl_counter.style().unpolish(self.lbl_counter)
+            self.lbl_counter.style().polish(self.lbl_counter)
         elif count > 0:
             self.lbl_verdict.setText(f"Status: In Progress ({count} registered)")
-            self.lbl_verdict.setStyleSheet("color: #38BDF8; font-size: 12px; font-weight: 600;")
+            self.lbl_verdict.setStyleSheet("color: #F59E0B; font-size: 12px; font-weight: 700;")
+        else:
+            self.lbl_verdict.setText("Status: Testing...")
+            self.lbl_verdict.setStyleSheet("")
+            self.lbl_counter.setObjectName("counterBadge")
+            self.lbl_counter.style().unpolish(self.lbl_counter)
+            self.lbl_counter.style().polish(self.lbl_counter)
 
     def get_test_summary(self) -> dict[str, Any]:
         """Return verification outcome for report generation."""

@@ -1,4 +1,4 @@
-"""Confidence level badge widget."""
+"""Confidence level badge widget (theme-aware)."""
 
 from __future__ import annotations
 
@@ -14,24 +14,40 @@ class ConfidenceBadge(QLabel):
 
     def __init__(self, confidence: Confidence = Confidence.MEDIUM, parent=None) -> None:
         super().__init__(parent)
+        self._confidence = confidence
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.set_confidence(confidence)
 
     def set_confidence(self, confidence: Confidence) -> None:
+        self._confidence = confidence
+        c = ThemeManager.get_colors()
         text = confidence.value.upper()
-        tone = {Confidence.HIGH: "success", Confidence.MEDIUM: "warning"}.get(confidence, "danger")
-        colors = ThemeManager.get_colors()
+        if confidence == Confidence.HIGH:
+            bg_color = c["accent_success_bg"]
+            text_color = c["accent_success_text"]
+            border_color = c["accent_success"]
+        elif confidence == Confidence.MEDIUM:
+            bg_color = c["accent_warning_bg"]
+            text_color = c["accent_warning_text"]
+            border_color = c["accent_warning"]
+        else:
+            bg_color = c["accent_danger_bg"]
+            text_color = c["accent_danger_text"]
+            border_color = c["accent_danger"]
 
-        self.setText(text)
+        self.setText(f" {text} ")
         self.setStyleSheet(f"""
             QLabel {{
-                background-color: {colors[f"tint_{tone}"]};
-                color: {colors[f"accent_{tone}"]};
-                border: 1px solid {colors[f"rim_{tone}"]};
-                border-radius: 9px;
+                background-color: {bg_color};
+                color: {text_color};
+                border: 1px solid {border_color};
+                border-radius: 5px;
                 font-size: 10px;
                 font-weight: 700;
-                padding: 2px 8px;
-                min-width: 50px;
+                padding: 2px 7px;
+                min-width: 52px;
             }}
         """)
+
+    def refresh_theme(self) -> None:
+        self.set_confidence(self._confidence)

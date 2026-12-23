@@ -21,13 +21,12 @@ class TooltipLabel(QWidget):
         super().__init__(parent)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(4)
+        layout.setSpacing(5)
 
         self.title_label = QLabel(display_title)
         self.title_label.setObjectName("textSecondary")
         layout.addWidget(self.title_label)
 
-        # Info icon
         self.icon_label = QLabel("ⓘ")
         self.icon_label.setObjectName("textMuted")
         self.icon_label.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -50,6 +49,7 @@ class ValueDisplayWidget(QWidget):
         layout.setSpacing(6)
 
         self.val_label = QLabel()
+        self.val_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.val_label.setWordWrap(True)
         if verified.is_available:
             self.val_label.setText(str(verified.value))
@@ -57,11 +57,10 @@ class ValueDisplayWidget(QWidget):
         else:
             reason = verified.unavailable_reason or "Hardware/driver did not return value"
             self.val_label.setText("Unavailable")
-            self.val_label.setObjectName("textSecondary")
+            self.val_label.setObjectName("textMuted")
             self.val_label.setStyleSheet("font-style: italic;")
             self.val_label.setToolTip(f"Why unavailable: {reason}")
 
-        # Assemble provenance tooltip for data sources
         sources_info: list[str] = []
         for s in verified.sources:
             sources_info.append(f"• Source: {s.name}\n  Raw: {s.raw_value}")
@@ -72,5 +71,4 @@ class ValueDisplayWidget(QWidget):
                 full_tooltip = f"Reason Unavailable: {verified.unavailable_reason}\n\n" + full_tooltip
             self.val_label.setToolTip(full_tooltip)
 
-        layout.addWidget(self.val_label)
-        layout.addStretch()
+        layout.addWidget(self.val_label, 1)
